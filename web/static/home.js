@@ -20,6 +20,17 @@ async function refreshLists() {
   for (const id of ["heads-up", "due-soon-list", "deadline-table", "grades", "week-line", "uts-tip", "export-nudge", "clock-line"]) {
     document.getElementById(id).replaceWith(fresh.getElementById(id));
   }
+  afterRedraw(fresh);
+}
+
+// After the lists are drawn again: the Grades section shows only where its grade bands apply (a new
+// university can change that), and the clock line gets its note back. The website calls this too.
+export function afterRedraw(fresh) {
+  const grades = document.getElementById("grades-area");
+  const freshGrades = fresh.getElementById("grades-area");
+  if (grades && freshGrades) {
+    grades.hidden = freshGrades.hidden;
+  }
   noteDeviceClock();
 }
 

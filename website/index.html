@@ -6,7 +6,14 @@
 <!-- Scripts only from this site and Pyodide's own address, and nothing is ever sent anywhere else -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; connect-src 'self' https://cdn.jsdelivr.net; style-src 'self'; img-src 'self' blob: data:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Agent Groot</title>
-<meta name="description" content="Your study deadlines, all in one place. Free, and everything stays in your own browser.">
+<meta name="description" content="Every assignment, quiz and exam in one place, with reminders in your own calendar. Free, and your deadlines stay in your own browser.">
+<!-- What a shared link shows in a group chat -->
+<meta property="og:type" content="website">
+<meta property="og:title" content="Agent Groot: your study deadlines">
+<meta property="og:description" content="Every assignment, quiz and exam in one place, with reminders in your own calendar. Free, no sign-up.">
+<meta property="og:url" content="https://richardyan701.github.io/deadline_tracker_agent/">
+<meta property="og:image" content="https://richardyan701.github.io/deadline_tracker_agent/icons/icon-512.png">
+<meta name="twitter:card" content="summary">
 <meta name="theme-color" content="#2e6b4a">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-32.png" type="image/png">
@@ -19,6 +26,9 @@
 <div id="install-tip" class="warning time-zone-notice" role="status" hidden>
 <p>On iPhone or iPad? Tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>, and open Groot from that icon. Otherwise Safari can erase your deadlines after 7 days of browsing without a visit.</p>
 <button type="button" id="install-ok" class="secondary">OK</button>
+</div>
+<div id="inapp-tip" class="warning time-zone-notice" role="status" hidden>
+<p>You opened Groot inside another app, whose browser keeps its own storage, so your deadlines could be missing next time. Open this page in Safari or Chrome instead: tap the <strong>⋯</strong> menu, then choose to open it in your browser.</p>
 </div>
 <div id="loading" class="loading" role="status">
 <h1>Agent Groot</h1>

@@ -111,7 +111,5 @@ After exams I wrote down what I wanted Groot to do better: more universities, sa
 ## Next on the list
 
 - A calendar or week view, with a colour for each subject
-- A clearer name for the "Week numbers count in" setting
-- Hiding the Grades section for Singapore students, where it doesn't apply
 - Tags for assessment types, like essay, quiz or exam
 - Outline import and the chat on the website

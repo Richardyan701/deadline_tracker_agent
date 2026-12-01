@@ -53,7 +53,7 @@ SAMPLE = [
     ("Example: Essay", "tuesday week 9 11:59pm", "Academic Writing", 40),
     ("Example: Report", "friday week 10 5pm", "Statistics", 30),
 ]
-CHOOSE_FIRST = 'First choose your university under "Week numbers count in" (in "Add a deadline"), then try again.'
+CHOOSE_FIRST = "First choose your university in the list just above, then try again."
 
 
 def home_html() -> str:

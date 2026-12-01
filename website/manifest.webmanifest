@@ -1,7 +1,7 @@
 {
   "name": "Agent Groot",
   "short_name": "Groot",
-  "description": "Your study deadlines, all in one place.",
+  "description": "Every assignment, quiz and exam in one place.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

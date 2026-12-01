@@ -683,7 +683,7 @@ def _understand_due_date(phrase: str, now: datetime) -> str:
     if due < now:
         message = f"'{text}' would be {_friendly(due)}, which is already in the past. Please check the date and time."
         if _is_week_words(text):
-            message += ' To plan ahead, choose your next session under "Week numbers count in" on the home page.'
+            message += ' To plan ahead, choose your next session under "Your university" on the home page.'
         raise ValueError(message)
     return saved
 

@@ -136,10 +136,10 @@ def test_the_picker_lists_singapore_first_for_a_student_in_singapore(singapore):
     assert html.index('label="Singapore: Singapore Management University (SMU)"') < html.index('label="Australia:')
 
 
-def test_the_home_page_grades_section_explains_why_it_is_off(singapore, monkeypatch):
+def test_the_home_page_hides_the_grades_section(singapore, monkeypatch):
     from web import pages
     monkeypatch.setattr(tools, "_now", lambda: datetime(2027, 3, 1, 9, 0))
     html = pages.home_page({"status": "success", "message": "", "overdue": [], "due_today": [], "due_soon": [], "clashes": []},
                            [], datetime(2027, 3, 1, 9, 0), [])
-    assert tools.GRADES_OFF in html
+    assert '<section id="grades-area" aria-labelledby="grades-heading" hidden>' in html
     assert '<div id="grades"></div>' in html

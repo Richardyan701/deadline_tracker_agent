@@ -234,7 +234,7 @@ WEBSITE_NOTE = (
     "so no one else can see them, but clearing this browser's data erases them, so download a backup now and then."
 )
 
-# The website's own section: backups and example deadlines. site/app.js gives the buttons their actions.
+# The website's own section: backups. site/app.js gives the buttons their actions.
 WEBSITE_SECTION = """<section aria-labelledby="browser-heading">
 <h2 id="browser-heading">Your data in this browser</h2>
 <p class="hint">Keep a backup in case this browser's data is cleared. It also moves your deadlines to another device.</p>
@@ -243,14 +243,35 @@ WEBSITE_SECTION = """<section aria-labelledby="browser-heading">
 <input id="restore-input" class="visually-hidden" type="file" accept=".json,application/json">
 <label for="restore-input" class="button secondary">Restore a backup</label>
 </div>
-<h3>Just trying Groot?</h3>
-<p class="hint">"Try a sample semester" fills your next semester with made-up assignments, like an essay due "sunday week 9 11:59pm", so you can see how everything works. Choose your university under "Add a deadline" first.</p>
-<div class="actions">
+<p id="browser-message" class="message" role="status"></p>
+</section>"""
+
+# The website's sample semester, right under the university picker it needs. site/app.js gives the buttons their actions.
+SAMPLE_ACTIONS = """<div class="actions">
 <button type="button" id="sample-button" class="secondary">Try a sample semester</button>
 <button type="button" id="remove-examples-button" class="secondary">Remove examples</button>
 </div>
-<p id="browser-message" class="message" role="status"></p>
-</section>"""
+<p class="hint">"Try a sample semester" fills your next semester with made-up assignments, like an essay due "sunday week 9 11:59pm", so you can see how everything works.</p>
+<p id="sample-message" class="message" role="status"></p>"""
+
+
+def get_started(website: bool) -> str:
+    """Three steps for a first visit, while there are no deadlines yet: what Groot does and where to begin."""
+    outlines = "" if website else ' Or <a href="/groot/import">import your subject outlines</a>, and Groot finds them for you.'
+    sample = (
+        '<p class="hint">Just looking? Choose any university below, then press <strong>Try a sample semester</strong> '
+        "to fill Groot with made-up deadlines.</p>\n"
+        if website
+        else ""
+    )
+    return f"""<section class="get-started" aria-labelledby="start-heading">
+<h2 id="start-heading">Get started in 3 steps</h2>
+<ol class="steps">
+<li><strong>Choose your university.</strong> Groot then knows your weeks, breaks and clock, so "friday week 7" becomes a real date.</li>
+<li><strong>Add your deadlines:</strong> assignments, quizzes, tests and exams. Type each one as your outline says it, like "Essay" due "friday week 9 11:59pm".{outlines}</li>
+<li><strong>Get reminders.</strong> Press <strong>Export to calendar</strong> to add them to Google Calendar, Outlook or your phone, with the reminder times you choose.</li>
+</ol>
+{sample}</section>"""
 
 
 def home_body(
@@ -262,19 +283,21 @@ def home_body(
     everything runs in the student's own browser: no outline import or chat
     yet, a note that the deadlines stay in this browser, and backup buttons.
     """
+    # With nothing to export yet, the export button is a quiet one, so a new student looks at the steps first
+    export = '<button type="button" id="export-button"' + ("" if deadlines else ' class="secondary"') + ">Export to calendar</button>"
     if website:
-        actions = '<button type="button" id="export-button">Export to calendar</button>'
+        actions = export
         note = WEBSITE_NOTE
     else:
         actions = (
-            '<button type="button" id="export-button">Export to calendar</button>\n'
+            f"{export}\n"
             '<a class="button" href="/groot/import">Import from outlines</a>\n'
             f'<a class="button" href="{CHAT_PATH}">Chat with Groot</a>'
         )
         note = home_privacy_note()
     return f"""<header class="top">
 <h1>Agent Groot</h1>
-<p class="tagline">Your study deadlines, all in one place.</p>
+<p class="tagline">Every assignment, quiz and exam in one place, with reminders in your own calendar.</p>
 {week_line(now)}
 <div class="actions">
 {actions}
@@ -290,7 +313,26 @@ def home_body(
 <p id="top-message" class="message" role="status"></p>
 </header>
 <main>
-{heads_up(reminders.get("clashes", []))}
+{main_sections(reminders, deadlines, now, website)}
+<section id="grades-area" aria-labelledby="grades-heading"{"" if tools._grade_bands_apply() else " hidden"}>
+<h2 id="grades-heading">Grades</h2>
+<p class="hint">{escape(GRADES_NOTE)}</p>
+<p id="mark-message" class="message" role="status"></p>
+{grades_section(deadlines, grades or [])}
+</section>
+{WEBSITE_SECTION if website else ""}
+</main>"""
+
+
+def main_sections(reminders: dict, deadlines: list[dict], now: datetime, website: bool) -> str:
+    """The lists, the add form and the university picker, in the order that suits the student.
+
+    A first visit (no deadlines yet) starts with the three steps, then the
+    university and the add form. After that, what is due comes first. The
+    Grades section is only shown where its Australian bands apply, so home.js
+    copies its hidden state across when it draws the page again.
+    """
+    lists = f"""{heads_up(reminders.get("clashes", []))}
 <section aria-labelledby="due-soon-heading">
 <h2 id="due-soon-heading">Due soon</h2>
 {due_soon(reminders)}
@@ -300,21 +342,20 @@ def home_body(
 <p id="table-message" class="message" role="status" tabindex="-1"></p>
 {deadline_table(deadlines, now, website)}
 {EDIT_DIALOG}
-</section>
-<section aria-labelledby="add-heading">
-<h2 id="add-heading">Add a deadline</h2>
+</section>"""
+    university = f"""<section aria-labelledby="university-heading">
+<h2 id="university-heading">Your university</h2>
 {session_chooser(now)}
+{SAMPLE_ACTIONS if website else ""}
+</section>"""
+    add = f"""<section aria-labelledby="add-heading">
+<h2 id="add-heading">Add a deadline</h2>
 {add_form()}
 {PASTE_BOX}
-</section>
-<section aria-labelledby="grades-heading">
-<h2 id="grades-heading">Grades</h2>
-<p class="hint">{escape(GRADES_NOTE if tools._grade_bands_apply() else tools.GRADES_OFF)}</p>
-<p id="mark-message" class="message" role="status"></p>
-{grades_section(deadlines, grades or [])}
-</section>
-{WEBSITE_SECTION if website else ""}
-</main>"""
+</section>"""
+    if not deadlines:
+        return "\n".join([get_started(website), university, add, lists])
+    return "\n".join([lists, add, university])
 
 
 def export_nudge() -> str:
@@ -370,7 +411,7 @@ def week_line(now: datetime) -> str:
     """
     session = tools._chosen_session()
     if session is None:
-        text = 'Choose your university and session under "Add a deadline" to use week numbers, like "friday week 7".'
+        text = 'Choose your university below to use week numbers, like "friday week 7".'
         return f'<p id="week-line" class="week-line">{escape(text)}</p>'
     info = calendars.session_info(session)
     name = f"{calendars.university_name(session)} {info['name']}"
@@ -401,9 +442,9 @@ def session_chooser(now: datetime) -> str:
     options = _session_picker(calendars.open_sessions(now.date()), selected=picked)
     return (
         '<div class="field">'
-        '<label for="home-session">Week numbers count in <span class="optional">(optional)</span></label>'
+        '<label for="home-session">Your university and session</label>'
         f'<select id="home-session" aria-describedby="home-session-hint clock-line">{options}</select>'
-        '<p id="home-session-hint" class="hint">Then you can type dates like "friday week 7 5pm".</p>'
+        '<p id="home-session-hint" class="hint">Groot then knows your weeks and breaks, so dates like "friday week 7 5pm" work.</p>'
         f"{clock_line(now)}"
         '<p id="session-message" class="message" role="status"></p>'
         "</div>"
@@ -549,7 +590,17 @@ def _percent_text(value) -> str:
 
 
 def _grade_summary(report: dict) -> str:
-    """One subject: what is earned, what is still to come, each band, any warnings and each item."""
+    """One subject: what is earned, what is still to come, each band, any warnings and each item.
+
+    Until any weight or mark is entered for the subject, it is just a hint
+    about what to enter, instead of warnings about weights that are missing.
+    """
+    if all(item["weight_percent"] is None and item["mark_percent"] is None for item in report["items"]):
+        return (
+            f'<article class="grade-summary"><h3>{escape(report["subject"])}</h3>'
+            '<p class="hint">Enter what each task is worth (from your subject outline) and your marks so far, '
+            "to see the average you need for each grade.</p></article>"
+        )
     bands = "".join(
         f'<li class="band {escape(report["bands"][key]["result"])}">{escape(tools._band_sentence(report["bands"][key]))}</li>'
         for key in BAND_KEYS
@@ -582,11 +633,11 @@ def deadline_table(deadlines: list[dict], now: datetime, website: bool = False) 
     if not deadlines:
         if website:
             return (
-                '<div id="deadline-table"><p class="empty">You have no deadlines saved yet. Add one below, '
-                'or try "Add example deadlines" at the bottom of this page.</p></div>'
+                '<div id="deadline-table"><p class="empty">You have no deadlines yet. Add your first one above, '
+                'or choose your university and press "Try a sample semester" to see how Groot works.</p></div>'
             )
         return (
-            '<div id="deadline-table"><p class="empty">You have no deadlines saved yet. Add one below, '
+            '<div id="deadline-table"><p class="empty">You have no deadlines yet. Add your first one above, '
             'or <a href="/groot/import">import them from your subject outlines</a>.</p></div>'
         )
     rows = "".join(_deadline_row(deadline, now) for deadline in deadlines)
