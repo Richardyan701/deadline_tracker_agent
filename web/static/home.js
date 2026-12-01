@@ -10,25 +10,6 @@ const addMessage = document.getElementById("add-message");
 const exportButton = document.getElementById("export-button");
 const markMessage = document.getElementById("mark-message");
 
-// The notice that Groot's clock is not Sydney's (see time_zone_notice in pages.py). It shows until
-// OK is clicked, and again if the time zone changes. Remembering is a convenience, so a browser
-// that blocks storage just shows it each time.
-const zoneNotice = document.getElementById("time-zone-notice");
-if (zoneNotice) {
-  const SEEN = "groot-time-zone-seen";
-  let seen = null;
-  try {
-    seen = localStorage.getItem(SEEN);
-  } catch {}
-  zoneNotice.hidden = seen === zoneNotice.dataset.zone;
-  document.getElementById("time-zone-ok").addEventListener("click", () => {
-    zoneNotice.hidden = true;
-    try {
-      localStorage.setItem(SEEN, zoneNotice.dataset.zone);
-    } catch {}
-  });
-}
-
 // Ask the server for this page again and swap in its fresh lists.
 async function refreshLists() {
   const response = await fetch("/groot");
@@ -36,9 +17,10 @@ async function refreshLists() {
     throw new Error(`the home page answered ${response.status}`);  // shown as "Groot did not answer"
   }
   const fresh = new DOMParser().parseFromString(await response.text(), "text/html");
-  for (const id of ["heads-up", "due-soon-list", "deadline-table", "grades", "week-line", "uts-tip", "export-nudge"]) {
+  for (const id of ["heads-up", "due-soon-list", "deadline-table", "grades", "week-line", "uts-tip", "export-nudge", "clock-line"]) {
     document.getElementById(id).replaceWith(fresh.getElementById(id));
   }
+  noteDeviceClock();
 }
 
 // The Mark done and Delete buttons. One listener for the whole page also
@@ -167,20 +149,128 @@ document.addEventListener("submit", async (event) => {
   }
 });
 
-// The session that week numbers count in. A new choice is saved straight away.
+// The session that week numbers count in, whose university also sets the clock every due time
+// uses. A university from the list is saved straight away. "My university is not listed" shows
+// fields for the session's dates and the university's city, which have their own Save button.
+const CUSTOM_CHOICE = "CUSTOM";
 const sessionPicker = document.getElementById("home-session");
 const sessionMessage = document.getElementById("session-message");
+const customField = document.getElementById("custom-field");
+const customWeek1 = document.getElementById("custom-week1");
+const customWeeks = document.getElementById("custom-weeks");
+const customBreakAfter = document.getElementById("custom-break-after");
+const customBreakWeeks = document.getElementById("custom-break-weeks");
+const customTimeZone = document.getElementById("custom-time-zone");
+const customSave = document.getElementById("custom-save");
+const customMessage = document.getElementById("custom-message");
+
+async function saveSession(choice, message) {
+  show(message, await answer(await post("/groot/api/session", choice)));
+  await refreshLists();  // the "which week is it" line, the clock line and the UTS tip change too
+}
+
 sessionPicker.addEventListener("change", async () => {
+  customField.hidden = sessionPicker.value !== CUSTOM_CHOICE;
+  if (sessionPicker.value === CUSTOM_CHOICE) {
+    show(sessionMessage, {
+      status: "working",
+      message: "Fill in your session's dates and your university's city below, then press Save my session.",
+    });
+    return;
+  }
   sessionPicker.disabled = true;
   try {
-    show(sessionMessage, await answer(await post("/groot/api/session", {session: sessionPicker.value})));
-    await refreshLists();  // the "which week is it" line and the UTS tip change too
+    await saveSession({session: sessionPicker.value}, sessionMessage);
   } catch {
     showOffline(sessionMessage);
   } finally {
     sessionPicker.disabled = false;
   }
 });
+
+// What is wrong with the typed session, or "" (the same rules as custom_session in calendars.py)
+function customProblem() {
+  const weeks = Number(customWeeks.value);
+  const after = Number(customBreakAfter.value);
+  const length = Number(customBreakWeeks.value);
+  if (!customWeek1.value) {
+    return "Choose a day in week 1.";
+  }
+  if (!Number.isInteger(weeks) || weeks < 1 || weeks > Number(customWeeks.max)) {
+    return `The number of teaching weeks must be from 1 to ${customWeeks.max}.`;
+  }
+  if (!Number.isInteger(after) || !Number.isInteger(length) || after < 0 || length < 0) {
+    return "The break must be given in whole weeks.";
+  }
+  if ((after === 0) !== (length === 0)) {
+    return "Fill in both break boxes, or leave both at 0 for no break.";
+  }
+  if (after >= weeks) {
+    return "The break must come before the last teaching week.";
+  }
+  if (length > Number(customBreakWeeks.max)) {
+    return `The break can be at most ${customBreakWeeks.max} weeks long.`;
+  }
+  return "";
+}
+
+customSave.addEventListener("click", async () => {
+  const problem = customProblem();
+  if (problem) {
+    show(customMessage, {status: "error", message: problem});
+    return;
+  }
+  const weeks = [customWeeks, customBreakAfter, customBreakWeeks].map((input) => Number(input.value)).join(":");
+  customSave.disabled = true;
+  try {
+    await saveSession({session: `CUSTOM:${customWeek1.value}:${weeks}`, time_zone: customTimeZone.value}, customMessage);
+  } catch {
+    showOffline(customMessage);
+  } finally {
+    customSave.disabled = false;
+  }
+});
+
+// This device's own time zone, like "Australia/Perth", or "" if the browser does not say
+function deviceTimeZone() {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+  } catch {
+    return "";
+  }
+}
+
+// A time zone's offset from GMT right now, like "GMT+11", to compare two clocks
+function offsetNow(zone) {
+  const parts = new Intl.DateTimeFormat("en-US", {timeZone: zone, timeZoneName: "shortOffset"}).formatToParts(new Date());
+  return parts.find((part) => part.type === "timeZoneName").value;
+}
+
+// When this device is on a different clock from the one due times use (say a UTS student at home in
+// Singapore for the holidays), say that the deadlines are still right: calendar apps move them to the
+// device's own time. Exported, so the website can add the note again after it redraws the line.
+export function noteDeviceClock() {
+  const line = document.getElementById("clock-line");
+  const device = deviceTimeZone();
+  if (!line || !device || line.querySelector(".device-clock")) {
+    return;
+  }
+  let differs = false;
+  try {
+    differs = offsetNow(line.dataset.zone) !== offsetNow(device);
+  } catch {}
+  if (differs) {
+    const note = "This device is on a different clock. Your calendar app shows each deadline at the matching time where you are.";
+    line.append(" ", element("span", note, "device-clock"));
+  }
+}
+
+// The city picker also offers this device's own time zone, when it is not one of its cities
+const thisDevice = deviceTimeZone();
+if (thisDevice && ![...customTimeZone.options].some((option) => option.value === thisDevice)) {
+  customTimeZone.prepend(new Option(`This device's time zone (${thisDevice.replaceAll("_", " ")})`, thisDevice));
+}
+noteDeviceClock();
 
 exportButton.addEventListener("click", async () => {
   exportButton.disabled = true;

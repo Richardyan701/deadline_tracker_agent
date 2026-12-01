@@ -200,10 +200,11 @@ def groot_instruction(context: ReadonlyContext) -> str:
     not needed here.
     """
     today = tools._friendly_day(tools._now())
-    place = tools.PLACE  # read once when Groot starts, the same as its clock
+    place = tools.place()  # the clock of the student's university, which every date uses
+    where = f"{place['city']}, {place['name']}" if place["name"] else place["city"]
     text = (
         INSTRUCTION
-        + f"\nToday is {today} in {place['city']}, {place['name']} (timezone {place['time_zone']})."
+        + f"\nToday is {today} in {where} (timezone {place['time_zone']})."
         + "\nWhen a student gives a due date, pass their words to add_deadline exactly as typed, do not convert the date yourself."
         + OUTLINE_RULES
         + REMINDER_RULES

@@ -178,17 +178,12 @@ def check_timezone():
 
 
 def check_deadlines_file():
-    """The saved deadlines can be read, using the same code as Groot's tools. Nothing is changed."""
-    import zoneinfo
+    """The saved deadlines can be read, using the same code as Groot's tools. Nothing is changed.
 
-    try:
-        from . import tools  # tools.py loads the local time zone as soon as it is imported
-    except zoneinfo.ZoneInfoNotFoundError:
-        return (
-            False,
-            "The deadlines file could not be checked without the Sydney time zone",
-            "Fix the time zone problem above, then run this check again.",
-        )
+    Reading the file needs no time zone, so this works even when the time zone check fails.
+    """
+    from . import tools
+
     path = tools._data_file()
     deadlines = tools._read_file(path)  # only reads: [] if there is no file, None if it cannot be understood
     if deadlines is None:

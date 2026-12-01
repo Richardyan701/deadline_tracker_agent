@@ -558,30 +558,40 @@ def test_the_home_page_names_the_time_zone(client):
     assert "Every date and time here is Sydney time." in client.get("/groot").text
 
 
-def test_no_time_zone_notice_for_australia(client):
-    assert "time-zone-notice" not in client.get("/groot").text
-
-
-def test_singapore_gets_a_notice_that_the_time_zone_changed(client, monkeypatch):
-    from deadline_agent import region
-    monkeypatch.setattr(tools, "PLACE", region.COUNTRIES["SG"])
-
-    text = client.get("/groot").text
-
-    assert "Every date and time here is Singapore time (GMT+8)." in text
+def test_with_no_university_chosen_the_clock_line_asks_for_one(client):
+    page = client.get("/groot").text
     assert (
-        '<div id="time-zone-notice" class="warning time-zone-notice" role="status" data-zone="Asia/Singapore" hidden>'
-        "<p>Your time zone is now <strong>Singapore time (GMT+8)</strong>. Every due date, reminder "
-        "and calendar export uses it.</p>"
-        '<button type="button" id="time-zone-ok" class="secondary">OK</button></div>'
-    ) in text
+        '<p id="clock-line" class="clock-line" data-zone="Australia/Sydney">Due times are in '
+        "<strong>Sydney time (GMT+11 right now)</strong>. Choose your university, so due times follow its clock.</p>"
+    ) in page
+    assert "time-zone-notice" not in page  # the old one-off notice, which the clock line replaced on 1 Dec 2026
 
 
-def test_the_page_script_shows_the_notice_until_ok_is_clicked():
+def test_a_singapore_university_puts_every_date_on_singapore_time(client):
+    client.post("/groot/api/session", json={"session": "NUS_AY2627_S2"})
+    page = client.get("/groot").text
+    assert "Every date and time here is Singapore time (GMT+8)." in page
+    assert (
+        '<p id="clock-line" class="clock-line" data-zone="Asia/Singapore">Due times are in '
+        "<strong>Singapore time (GMT+8)</strong>, the clock NUS sets its deadlines on.</p>"
+    ) in page
+
+
+def test_the_page_script_notes_a_device_on_another_clock():
     code = (web_app.STATIC_DIR / "home.js").read_text(encoding="utf-8")
-    assert 'const SEEN = "groot-time-zone-seen";' in code
-    assert "zoneNotice.hidden = seen === zoneNotice.dataset.zone;" in code
-    assert "localStorage.setItem(SEEN, zoneNotice.dataset.zone);" in code
+    assert 'timeZoneName: "shortOffset"' in code
+    assert "differs = offsetNow(line.dataset.zone) !== offsetNow(device);" in code
+    assert "This device is on a different clock." in code
+
+
+def test_a_university_not_listed_is_saved_with_its_city(client):
+    answer = client.post(
+        "/groot/api/session", json={"session": "CUSTOM:2027-02-22:12:6:1", "time_zone": "Australia/Perth"}
+    ).json()
+    assert answer["status"] == "success"
+    page = client.get("/groot").text
+    assert "<strong>Perth time (GMT+8)</strong>, the clock you chose for your university.</p>" in page
+    assert '<option value="CUSTOM" data-university="other" selected>My university is not listed</option>' in page
 
 
 # ---------- week numbers: the session picker and the "which week is it" line ----------
@@ -591,11 +601,12 @@ def test_home_page_asks_for_a_session_when_none_is_chosen(client):
     page = client.get("/groot").text
     assert '<p id="week-line" class="week-line">Choose your university and session' in page
     assert '<select id="home-session"' in page
-    # Only real sessions on the home page: "my university is not listed" needs the import page's extra fields
+    # Every university, then "My university is not listed", whose fields stay hidden until it is picked
     picker = page[page.index('<select id="home-session"'):page.index("</select>", page.index('<select id="home-session"'))]
     assert 'value="NUS_AY2627_S2"' in picker
-    assert "CUSTOM" not in picker
+    assert '<option value="CUSTOM" data-university="other">My university is not listed</option>' in picker
     assert " selected" not in picker
+    assert '<fieldset id="custom-field" class="field" hidden>' in page
 
 
 def test_choosing_a_session_on_the_home_page(client):
@@ -627,7 +638,9 @@ def test_an_unknown_session_from_the_page_is_refused(client):
 
 def test_home_script_saves_the_session_choice():
     script = (Path(web_app.__file__).parent / "static" / "home.js").read_text(encoding="utf-8")
-    assert 'post("/groot/api/session", {session: sessionPicker.value})' in script
+    assert 'await saveSession({session: sessionPicker.value}, sessionMessage);' in script
+    assert 'post("/groot/api/session", choice)' in script
+    assert "time_zone: customTimeZone.value" in script
 
 
 # ---------- the UTS short extension tip ----------

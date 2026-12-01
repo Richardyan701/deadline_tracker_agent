@@ -99,10 +99,10 @@ def fetch_feed(link: str) -> bytes:
 
 
 def _sydney_due(start) -> str:
-    """An event's start as local time "YYYY-MM-DD HH:MM" (see tools.LOCAL_TIME)."""
+    """An event's start as local time "YYYY-MM-DD HH:MM" (see tools.local_time)."""
     if isinstance(start, datetime):
         if start.tzinfo is not None:
-            start = start.astimezone(tools.LOCAL_TIME)
+            start = start.astimezone(tools.local_time())
         # A time with no timezone ("floating") already means local time
         return start.strftime("%Y-%m-%d %H:%M")
     # An all-day event has a date but no time, so it is due by the end of that day

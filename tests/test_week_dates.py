@@ -230,6 +230,7 @@ def test_choosing_saves_next_to_the_deadlines_file(deadlines_file):
     result = choose("NUS_AY2627_S2")
     assert result["message"] == (
         "Week numbers now count in NUS AY2026/27 Semester 2 (Jan to May 2027). "
+        "Due times now use Singapore time (GMT+8), the clock NUS sets its deadlines on. "
         'For example, "friday week 7 5pm" works when you add a deadline.'
     )
     settings = deadlines_file.with_name("groot_settings.json")
