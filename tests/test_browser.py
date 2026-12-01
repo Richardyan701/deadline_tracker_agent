@@ -70,7 +70,7 @@ def test_the_website_page_has_no_links_to_pages_it_does_not_have():
 
 
 def test_the_empty_list_suggests_the_examples_on_the_website_and_the_import_on_the_laptop():
-    assert 'try "Add example deadlines" at the bottom of this page' in browser.home_html()
+    assert 'or choose your university and press "Try a sample semester" to see how Groot works.' in browser.home_html()
     laptop = pages.home_page(tools.get_reminders(), [], NOW, [])
     assert '<a href="/groot/import">import them from your subject outlines</a>' in laptop
     assert "backup-button" not in laptop and pages.WEBSITE_NOTE not in laptop

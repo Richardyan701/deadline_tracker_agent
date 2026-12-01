@@ -151,7 +151,7 @@ async function redraw() {
   for (const id of REDRAWN) {
     document.getElementById(id).replaceWith(fresh.getElementById(id));
   }
-  homeScript?.noteDeviceClock();  // the clock line was drawn again without its note
+  homeScript?.afterRedraw(fresh);  // the Grades section's hidden state and the clock line's note
 }
 
 // Hand a file to the browser to save, the same as clicking a download link
@@ -215,9 +215,10 @@ function setUpWebsiteButtons() {
     }
   });
 
+  const sampleMessage = document.getElementById("sample-message");
   document.getElementById("sample-button").addEventListener("click", async () => {
     const result = run("sample");
-    show(message, result);
+    show(sampleMessage, result);
     if (result.status === "success") {
       document.getElementById("home-session").value = result.session;  // it may have moved to the next semester
       await redraw();
@@ -226,7 +227,7 @@ function setUpWebsiteButtons() {
 
   document.getElementById("remove-examples-button").addEventListener("click", async () => {
     const result = run("removeexamples");
-    show(message, result);
+    show(sampleMessage, result);
     if (result.status === "success") {
       await redraw();
     }
@@ -280,13 +281,24 @@ function remindAboutBackups() {
   }
 }
 
+// Inside Instagram, Facebook, Messenger, LinkedIn, Snapchat, TikTok, WeChat or LINE, a link opens in that
+// app's own browser, which keeps its own storage, so deadlines saved there may be missing next time.
+function suggestRealBrowser() {
+  const inApp = /FBAN|FBAV|FB_IAB|Instagram|LinkedInApp|Snapchat|TikTok|musical_ly|Bytedance|MicroMessenger|Line\//;
+  document.getElementById("inapp-tip").hidden = !inApp.test(navigator.userAgent);
+}
+
 try {
   await start();
-  document.getElementById("groot").innerHTML = browser.home_html();
-  document.getElementById("loading").remove();
+  const groot = document.getElementById("groot");
+  groot.hidden = true;  // until its buttons work: a click before home.js has loaded would do nothing
+  groot.innerHTML = browser.home_html();
   homeScript = await import("./static/home.js");  // the laptop version's own script, which now talks to browser.py
   setUpWebsiteButtons();
+  groot.hidden = false;
+  document.getElementById("loading").remove();
   suggestHomeScreen();
+  suggestRealBrowser();
   remindAboutBackups();
 } catch (error) {
   console.error(error);
@@ -294,8 +306,9 @@ try {
   loading.replaceChildren();
   const note = document.createElement("p");
   note.textContent =
-    "Groot could not start. Check your internet connection, then reload the page. " +
-    "Any deadlines you saved are still in this browser.";
+    "Groot could not start. Check your internet connection, then reload the page. If it still does not start, " +
+    "this browser may be too old: Groot needs Safari 16.4 or newer (on an iPhone, iOS 16.4), or a recent " +
+    "Chrome, Edge or Firefox. Any deadlines you saved are still in this browser.";
   note.className = "message error";
   loading.append(note);
 }

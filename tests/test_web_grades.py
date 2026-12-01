@@ -136,7 +136,8 @@ def test_grades_summary_for_each_subject(client, deadlines_file):
         deadline("Quiz", weight_percent=20, mark_percent=70, done=True),
         deadline("Project", weight_percent=30),
         deadline("Exam", weight_percent=50),
-        deadline("Essay", subject="Writing"),
+        deadline("Essay", subject="Writing", mark_percent=80),  # a mark, but no weight yet
+        deadline("Reading log", subject="History"),  # nothing entered yet
         deadline("Note", subject=""),  # no subject, so not in any summary
     )
     grades = plain(section(client.get("/groot").text, "grades"))
@@ -152,6 +153,10 @@ def test_grades_summary_for_each_subject(client, deadlines_file):
     ) in grades
     assert "Writing Earned so far: 0% of the final mark." in grades
     assert "1 item (Essay) has no weight" in grades  # the warning is shown
+    assert (
+        "History Enter what each task is worth (from your subject outline) and your marks so far, "
+        "to see the average you need for each grade."
+    ) in grades  # a subject with nothing entered gets a hint, not warnings
     assert "Note" not in grades.split("Save mark", 1)[1]  # only in the form's list
 
 

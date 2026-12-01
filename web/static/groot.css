@@ -669,6 +669,16 @@ input[type="checkbox"] {
   font-weight: 600;
 }
 
+/* A first visit's three steps (get_started in pages.py) */
+.get-started .steps {
+  margin: 0.5rem 0 0;
+  padding-left: 1.5rem;
+}
+
+.get-started .steps li {
+  margin: 0.5rem 0;
+}
+
 /* Which clock every due time uses (clock_line in pages.py), and the note home.js adds when the device is on another */
 .clock-line {
   margin: 0.5rem 0 0;
