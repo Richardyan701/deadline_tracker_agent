@@ -101,7 +101,7 @@ def handle(action: str, body: str) -> dict:
     if action == "mark":
         return tools.set_mark(data.get("title"), data.get("mark_percent"), data.get("weight_percent"))
     if action == "session":
-        return tools.choose_session(data.get("session"))
+        return tools.choose_session(data.get("session"), data.get("time_zone"))
     if action == "reminders":
         return tools.choose_reminders(data.get("reminders"))
     if action == "paste":

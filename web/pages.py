@@ -187,20 +187,25 @@ def import_warnings() -> list[str]:
     return warnings
 
 
-def time_zone_notice() -> str:
-    """A notice for a student whose Groot is set to a country other than Australia, or "".
+def clock_line(now: datetime) -> str:
+    """The line under the university picker that says which clock every due time uses, and why.
 
-    It says once, clearly, that Groot's clock has changed. home.js shows it
-    until the student clicks OK, and shows it again if the time zone changes.
+    A university sets its due times on its own clock, so a student can check
+    here that Groot uses the right one. home.js adds a note when the device
+    is on a different clock, like a UTS student at home in Singapore for the
+    holidays.
     """
-    if tools.PLACE["time_zone"] == "Australia/Sydney":
-        return ""
-    zone = escape(tools.PLACE["time_zone"])
+    where = tools.place()
+    session = tools._chosen_session()
+    if session and not calendars.is_custom(session):
+        why = f", the clock {calendars.university_name(session)} sets its deadlines on."
+    elif session:
+        why = ", the clock you chose for your university."
+    else:
+        why = ". Choose your university, so due times follow its clock."
     return (
-        f'<div id="time-zone-notice" class="warning time-zone-notice" role="status" data-zone="{zone}" hidden>'
-        f'<p>Your time zone is now <strong>{escape(tools.PLACE["clock"])}</strong>. Every due date, reminder '
-        "and calendar export uses it.</p>"
-        '<button type="button" id="time-zone-ok" class="secondary">OK</button></div>'
+        f'<p id="clock-line" class="clock-line" data-zone="{escape(where["time_zone"])}">'
+        f"Due times are in <strong>{escape(region.clock_now(where, now))}</strong>{escape(why)}</p>"
     )
 
 
@@ -279,10 +284,9 @@ def home_body(
 <div class="privacy-note">
 <p>{escape(privacy_summary(website), quote=False)}</p>
 <details class="more"><summary>Privacy details</summary>
-<p>{escape(note, quote=False)} Every date and time here is {escape(tools.PLACE["clock"])}.</p>
+<p>{escape(note, quote=False)} Every date and time here is {escape(tools.place()["clock"])}.</p>
 </details>
 </div>
-{time_zone_notice()}
 <p id="top-message" class="message" role="status"></p>
 </header>
 <main>
@@ -393,15 +397,78 @@ def session_chooser(now: datetime) -> str:
     have not finished are offered.
     """
     chosen = tools._chosen_session()
-    options = _session_picker(calendars.open_sessions(now.date()), custom=False, selected=chosen)
+    picked = CUSTOM_CHOICE if calendars.is_custom(chosen) else chosen
+    options = _session_picker(calendars.open_sessions(now.date()), selected=picked)
     return (
         '<div class="field">'
         '<label for="home-session">Week numbers count in <span class="optional">(optional)</span></label>'
-        f'<select id="home-session" aria-describedby="home-session-hint">{options}</select>'
+        f'<select id="home-session" aria-describedby="home-session-hint clock-line">{options}</select>'
         '<p id="home-session-hint" class="hint">Then you can type dates like "friday week 7 5pm".</p>'
+        f"{clock_line(now)}"
         '<p id="session-message" class="message" role="status"></p>'
         "</div>"
+        f"{home_custom_fields(chosen)}"
     )
+
+
+def home_custom_fields(chosen: str | None) -> str:
+    """The home page's fields for "My university is not listed": the session's dates, the city whose
+    clock its due times use, and a button that saves them.
+
+    A session the student saved earlier fills them in. home.js shows them
+    only while "My university is not listed" is picked.
+    """
+    match = calendars.CUSTOM_CODE.fullmatch(chosen) if calendars.is_custom(chosen) else None
+    week_1, weeks, after, length = match.groups() if match else ("", "12", "0", "0")
+    city = tools._settings().get("time_zone") if match else None
+    if not region.is_time_zone(city):
+        city = tools.place()["time_zone"]
+    return f"""<fieldset id="custom-field" class="field"{"" if match else " hidden"}>
+<legend>Your session's dates</legend>
+<p class="hint">Groot does not have your university's calendar, so tell it how your session runs. Your subject outline or your university's key dates page has these.</p>
+<div class="field">
+<label for="custom-week1">Any day in week 1</label>
+<input id="custom-week1" type="date" value="{escape(week_1)}">
+</div>
+<div class="field">
+<label for="custom-weeks">Number of teaching weeks</label>
+<input id="custom-weeks" type="number" min="1" max="{calendars.MAX_CUSTOM_WEEKS}" value="{escape(weeks)}" inputmode="numeric">
+</div>
+<div class="field">
+<label for="custom-break-after">The mid-session break comes after week <span class="optional">(0 if there is no break, or if the break weeks keep their numbers)</span></label>
+<input id="custom-break-after" type="number" min="0" max="{calendars.MAX_CUSTOM_WEEKS - 1}" value="{escape(after)}" inputmode="numeric">
+</div>
+<div class="field">
+<label for="custom-break-weeks">How many weeks the break lasts</label>
+<input id="custom-break-weeks" type="number" min="0" max="{calendars.MAX_BREAK_WEEKS}" value="{escape(length)}" inputmode="numeric">
+</div>
+<div class="field">
+<label for="custom-time-zone">The city your university is in</label>
+<select id="custom-time-zone" aria-describedby="custom-time-zone-hint">{_city_options(city)}</select>
+<p id="custom-time-zone-hint" class="hint">Due times use this city's clock. If your city is not listed, pick one on the same clock.</p>
+</div>
+<button type="button" id="custom-save">Save my session</button>
+<p class="hint">For a session you type yourself, Groot does not know the exam dates or the public holidays.</p>
+<p id="custom-message" class="message" role="status"></p>
+</fieldset>"""
+
+
+def _city_options(selected: str) -> str:
+    """The options of the city picker for "My university is not listed", grouped by country, with selected chosen.
+
+    A time zone that is not one of region.CITIES, like a device's own, comes first under its own name.
+    """
+    options = ""
+    if selected not in {zone for zone, _, _ in region.CITIES}:
+        name = region.place_for(selected)["city"]
+        options = f'<option value="{escape(selected)}" selected>{escape(name)} ({region.gmt_range(selected)})</option>'
+    groups: dict[str, str] = {}
+    for zone, city, country in region.CITIES:
+        mark = " selected" if zone == selected else ""
+        groups[country] = groups.get(country, "") + (
+            f'<option value="{escape(zone)}"{mark}>{escape(city)} ({region.gmt_range(zone)})</option>'
+        )
+    return options + "".join(f'<optgroup label="{escape(country)}">{inner}</optgroup>' for country, inner in groups.items())
 
 
 def due_soon(reminders: dict) -> str:
@@ -606,7 +673,7 @@ CUSTOM_FIELDS = f"""<fieldset id="custom-field" class="field" hidden>
 def _session_picker(sessions: dict, custom: bool = True, selected: str | None = None) -> str:
     """The options of the university and session picker, grouped by country, then university.
 
-    The student's own country (tools.PLACE) comes first, so a student in
+    The country of Groot's clock (tools.place) comes first, so a student in
     Singapore sees NUS, NTU and SMU at the top. Unless selected names a
     session, it starts on an empty choice on purpose. Each university counts
     its weeks differently, so a wrong guess would give wrong dates, and the
@@ -620,13 +687,14 @@ def _session_picker(sessions: dict, custom: bool = True, selected: str | None = 
     groups = ""
     home_first = sorted(
         calendars.UNIVERSITIES.items(),
-        key=lambda item: region.COUNTRIES[item[1]["country"]]["name"] != tools.PLACE["name"],  # sorted keeps the order otherwise
+        key=lambda item: region.COUNTRIES[item[1]["country"]]["name"] != tools.place()["name"],  # sorted keeps the order otherwise
     )
     for key, university in home_first:
         country = region.COUNTRIES[university["country"]]["name"]
+        clock = region.place_for(university["time_zone"])["clock"]  # so the student can check it while choosing
         options = "".join(
             f'<option value="{escape(code)}" data-university="{escape(key)}"{" selected" if code == selected else ""}>'
-            f'{escape(university["name"])} {escape(info["name"])}</option>'
+            f'{escape(university["name"])} {escape(info["name"])} · {escape(clock)}</option>'
             for code, info in sessions.items()
             if info["university"] == key
         )
@@ -636,7 +704,8 @@ def _session_picker(sessions: dict, custom: bool = True, selected: str | None = 
     if custom:
         groups += (
             '<optgroup label="Another university">'
-            f'<option value="{CUSTOM_CHOICE}" data-university="other">My university is not listed</option>'
+            f'<option value="{CUSTOM_CHOICE}" data-university="other"{" selected" if selected == CUSTOM_CHOICE else ""}>'
+            "My university is not listed</option>"
             "</optgroup>"
         )
     return '<option value="">Choose your university and session</option>' + groups

@@ -669,6 +669,17 @@ input[type="checkbox"] {
   font-weight: 600;
 }
 
+/* Which clock every due time uses (clock_line in pages.py), and the note home.js adds when the device is on another */
+.clock-line {
+  margin: 0.5rem 0 0;
+  font-size: 0.9rem;
+}
+
+.device-clock {
+  display: block;
+  color: var(--muted);
+}
+
 /* The short privacy note under the buttons on the home page, with the details folded away */
 .privacy-note {
   margin: 0.75rem 0 0;

@@ -45,10 +45,8 @@ REQUIRED_KEYS = {"title", "due_date", "subject", "done"}
 #   mark_percent: the student's result for it, once known
 PERCENT_KEYS = ("weight_percent", "mark_percent")
 
-# Every date and time is local time where the student studies: Sydney time unless
-# GROOT_COUNTRY in .env says otherwise (see region.py). It is read once, when Groot starts.
-PLACE = region.country()  # {"name": "Australia", "time_zone": "Australia/Sydney", "city": "Sydney", ...}
-LOCAL_TIME = ZoneInfo(PLACE["time_zone"])
+# Every date and time is local time on the clock of the student's university: Sydney time
+# for UTS, Singapore time for NUS, and so on (see place below, and region.py).
 
 # What a subject code looks like: five digits at UTS ("33130"), or four
 # letters then four digits at UNSW, USyd and Macquarie ("COMP1511"). Other
@@ -120,8 +118,8 @@ GRADES_OFF = (
 
 
 def _grade_bands_apply() -> bool:
-    """True when the student is in Australia (their time zone is an Australian one), where the bands apply."""
-    return PLACE["time_zone"].startswith("Australia/")
+    """True when the student's university is in Australia (Groot's clock is an Australian one), where the bands apply."""
+    return place()["time_zone"].startswith("Australia/")
 
 
 # Short names students use for the bands
@@ -149,13 +147,61 @@ def _data_file() -> Path:
     return Path(__file__).resolve().parent.parent / "deadlines.json"
 
 
+_place_cache: dict = {}  # what place() worked out last, and what it was worked out from
+
+
+def _place_key() -> tuple:
+    """What place() depends on: the settings file, deadline_agent/.env, and two settings in the environment."""
+    found = [str(_settings_file())]
+    for path in (_settings_file(), region.ENV_FILE):
+        try:
+            info = path.stat()
+            found.append((info.st_mtime_ns, info.st_size))
+        except OSError:
+            found.append(None)
+    return (*found, os.environ.get(region.SETTING), os.environ.get(region.TIME_ZONE_SETTING))
+
+
+def place() -> dict:
+    """Where Groot's clock is: {"name", "time_zone", "city", "clock"}, as region.place_for gives them.
+
+    A university sets its due times on its own clock, so this is the chosen
+    session's university (Sydney for UTS, Singapore for NUS), or for a session
+    the student described ("My university is not listed") the city they chose
+    for it. With no session chosen it is region.default_place(): the device's
+    time zone on the website, and GROOT_COUNTRY on the laptop. It is worked
+    out again whenever the settings change, so a new choice counts at once.
+    """
+    key = _place_key()
+    if _place_cache.get("key") != key:
+        _place_cache.update(key=key, place=_work_out_place())
+    return _place_cache["place"]
+
+
+def _work_out_place() -> dict:
+    from . import calendars  # here, not at the top, because calendars.py imports this module
+
+    session = _chosen_session()
+    if session and not calendars.is_custom(session):
+        return region.place_for(calendars.university_time_zone(session))
+    city = _settings().get("time_zone")
+    if session and region.is_time_zone(city):
+        return region.place_for(city)
+    return region.default_place()
+
+
+def local_time() -> ZoneInfo:
+    """The time zone of place(), which turns the saved local times into real moments."""
+    return ZoneInfo(place()["time_zone"])
+
+
 def _now() -> datetime:
-    """The current local time (see LOCAL_TIME). Tests replace this so they do not depend on today's date.
+    """The current local time (see place). Tests replace this so they do not depend on today's date.
 
     The timezone is removed afterwards, so it can be compared with the saved
     due dates, which are plain local times with no timezone attached.
     """
-    return datetime.now(LOCAL_TIME).replace(tzinfo=None)
+    return datetime.now(local_time()).replace(tzinfo=None)
 
 
 def _utc(moment: datetime) -> datetime:
@@ -165,7 +211,7 @@ def _utc(moment: datetime) -> datetime:
     (Singapore's never do), but UTC never jumps. So lengths of time, like "in 3 hours" or "2 hours
     overdue", are worked out in UTC to stay right on those nights.
     """
-    return moment.replace(tzinfo=LOCAL_TIME).astimezone(timezone.utc)
+    return moment.replace(tzinfo=local_time()).astimezone(timezone.utc)
 
 
 def _nothing_sensitive(value: str, name: str) -> str:
@@ -375,6 +421,7 @@ def _save_setting(name: str, value) -> None:
         settings = _settings()
         settings[name] = value
         _replace_file(_settings_file(), json.dumps(settings, indent=2) + "\n")
+    _place_cache.clear()  # a new university or city can change Groot's clock
 
 
 def _chosen_session() -> str | None:
@@ -393,30 +440,51 @@ def _chosen_session() -> str | None:
     return session
 
 
-def choose_session(session: str) -> dict:
+def choose_session(session: str, time_zone: str | None = None) -> dict:
     """Choose the university session that week numbers, like "friday week 7", are counted in.
 
-    session is a code from calendars.SESSIONS, like "NUS_AY2627_S2", or "" to
-    stop using week numbers. Returns "status" and a "message".
+    session is a code from calendars.SESSIONS, like "NUS_AY2627_S2", a
+    "CUSTOM:..." code for a session the student described, or "" to stop
+    using week numbers. The session's university also sets Groot's clock (see
+    place), so for a "CUSTOM:..." session time_zone must be the time zone of
+    the city the university is in, like "Australia/Perth".
+    Returns "status" and a "message".
     """
     from . import calendars
 
     session = session.strip() if isinstance(session, str) else ""
+    info = None
     if session:
         try:
             info = calendars.session_info(session)
         except ValueError:
             return {"status": "error", "message": "Groot does not know that session. Choose one from the list."}
-        message = (
-            f"Week numbers now count in {calendars.university_name(session)} {info['name']}. "
-            'For example, "friday week 7 5pm" works when you add a deadline.'
-        )
-    else:
-        message = "Week numbers are switched off. Choose your university and session to use them again."
+        if calendars.is_custom(session):
+            if time_zone is None:  # not given: keep the clock Groot uses now, the device's or the setup's
+                time_zone = region.default_place()["time_zone"]
+            if not region.is_time_zone(time_zone):
+                return {"status": "error", "message": "Choose the city your university is in, so due times use its clock."}
     try:
         _save_setting("session", session)
+        if calendars.is_custom(session):
+            _save_setting("time_zone", time_zone)
     except OSError as error:
         return _not_saved(error)
+    clock = region.clock_now(place(), _now())
+    example = 'For example, "friday week 7 5pm" works when you add a deadline.'
+    if info is None:
+        message = (
+            "Week numbers are switched off. Choose your university and session to use them again. "
+            f"Due times now use {clock}."
+        )
+    elif calendars.is_custom(session):
+        message = f"Week numbers now count in your own session. Due times now use {clock}, your university's clock. {example}"
+    else:
+        university = calendars.university_name(session)
+        message = (
+            f"Week numbers now count in {university} {info['name']}. "
+            f"Due times now use {clock}, the clock {university} sets its deadlines on. {example}"
+        )
     return {"status": "success", "message": message}
 
 
@@ -566,7 +634,7 @@ def _read_words(text: str, now: datetime):
     if match:
         amount = _number(match[1])
         length = timedelta(hours=amount) if match[2].startswith("hour") else timedelta(minutes=amount)
-        return (_utc(now) + length).astimezone(LOCAL_TIME).strftime("%Y-%m-%d %H:%M")
+        return (_utc(now) + length).astimezone(local_time()).strftime("%Y-%m-%d %H:%M")
 
     # "end of the week" is this Sunday, "end of next week" is next Sunday.
     # Saved with no time, so it lasts until 23:59 that Sunday.

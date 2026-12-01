@@ -17,7 +17,7 @@ const LAST_BACKUP = "groot-last-backup";
 const INSTALL_SEEN = "groot-install-tip-seen";
 const FLASH = "groot-flash";  // a message to show after the page reloads
 // The parts of the page drawn again after a change. The same list as refreshLists in home.js.
-export const REDRAWN = ["heads-up", "due-soon-list", "deadline-table", "grades", "week-line", "uts-tip", "export-nudge"];
+export const REDRAWN = ["heads-up", "due-soon-list", "deadline-table", "grades", "week-line", "uts-tip", "export-nudge", "clock-line"];
 // The requests that change something, so they are saved straight after.
 // export is one too: it notes what the calendar app now has.
 const CHANGES = new Set([
@@ -42,17 +42,22 @@ const session = storage("sessionStorage");
 
 let pyodide;
 let browser;  // web/browser.py
+let homeScript;  // web/static/home.js, once it has loaded
 let askedToKeep = false;
 
-// Singapore time in Singapore, and Sydney time everywhere else, as on the laptop version
-function country() {
-  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
-  return zone === "Asia/Singapore" || zone === "Singapore" ? "SG" : "AU";
+// This device's own time zone, like "Australia/Perth". Groot uses it until the student chooses a
+// university, whose own clock every due time then uses (see place in deadline_agent/tools.py).
+function deviceTimeZone() {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+  } catch {
+    return "";
+  }
 }
 
 async function start() {
   pyodide = await loadPyodide();
-  await pyodide.loadPackage("tzdata");  // the world's time zones, for Sydney and Singapore time
+  await pyodide.loadPackage("tzdata");  // the world's time zones, for every university's clock
   const files = await (await fetch("py-files.json")).json();
   for (const path of files) {
     const response = await fetch(`py/${path}`);
@@ -77,7 +82,7 @@ import os, sys
 sys.path.insert(0, ${JSON.stringify(CODE)})
 os.environ["DEADLINES_FILE"] = ${JSON.stringify(FILES.deadlines)}
 os.environ["DEADLINES_ICS_FILE"] = ${JSON.stringify(`${DATA}/deadlines.ics`)}
-os.environ["GROOT_COUNTRY"] = ${JSON.stringify(country())}
+os.environ["GROOT_TIME_ZONE"] = ${JSON.stringify(deviceTimeZone())}
 `);
   browser = pyodide.pyimport("web.browser");
 }
@@ -146,6 +151,7 @@ async function redraw() {
   for (const id of REDRAWN) {
     document.getElementById(id).replaceWith(fresh.getElementById(id));
   }
+  homeScript?.noteDeviceClock();  // the clock line was drawn again without its note
 }
 
 // Hand a file to the browser to save, the same as clicking a download link
@@ -278,7 +284,7 @@ try {
   await start();
   document.getElementById("groot").innerHTML = browser.home_html();
   document.getElementById("loading").remove();
-  await import("./static/home.js");  // the laptop version's own script, which now talks to browser.py
+  homeScript = await import("./static/home.js");  // the laptop version's own script, which now talks to browser.py
   setUpWebsiteButtons();
   suggestHomeScreen();
   remindAboutBackups();

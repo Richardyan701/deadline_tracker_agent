@@ -690,7 +690,8 @@ def test_checker_explains_a_missing_time_zone_database(tmp_path):
 
     assert result.returncode == 1, result.stderr
     assert "✗ Python cannot find the Australia/Sydney time zone" in result.stdout
-    assert "✗ The deadlines file could not be checked without the Sydney time zone" in result.stdout
+    # Reading the deadlines file needs no time zone, so that is the only problem
+    assert "1 problem found." in result.stdout
 
 
 def test_the_checker_can_start_on_an_old_python():

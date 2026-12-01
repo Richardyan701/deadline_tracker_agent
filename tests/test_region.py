@@ -1,4 +1,5 @@
-"""Tests for the GROOT_COUNTRY setting, which picks the time zone Groot uses.
+"""Tests for the GROOT_COUNTRY setting, which picks Groot's clock before a university is chosen,
+and for what Singapore time changes. tests/test_time_zones.py tests the clock following the university.
 
 Each test points the setting's file at a temporary .env, so your real
 deadline_agent/.env is never read or changed.
@@ -68,9 +69,10 @@ def test_both_time_zones_exist():
 
 
 @pytest.fixture
-def singapore(monkeypatch):
-    monkeypatch.setattr(tools, "LOCAL_TIME", ZoneInfo("Asia/Singapore"))
-    monkeypatch.setattr(tools, "PLACE", region.COUNTRIES["SG"])
+def singapore(tmp_path, monkeypatch):
+    """A student who chose NUS, whose due times are on Singapore time."""
+    monkeypatch.setenv("DEADLINES_FILE", str(tmp_path / "deadlines.json"))
+    assert tools.choose_session("NUS_AY2627_S2")["status"] == "success"
 
 
 def test_singapore_is_8_hours_ahead_of_utc_all_year(singapore):

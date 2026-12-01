@@ -293,7 +293,7 @@ ONLY_THE_STANDARD_LIBRARY = textwrap.dedent(
     folder = tempfile.mkdtemp()
     os.environ["DEADLINES_FILE"] = os.path.join(folder, "deadlines.json")
     os.environ["DEADLINES_ICS_FILE"] = os.path.join(folder, "deadlines.ics")
-    os.environ["GROOT_COUNTRY"] = "SG"
+    os.environ["GROOT_TIME_ZONE"] = "Asia/Singapore"  # as website/app.js sets it on a device in Singapore
 
     from datetime import datetime
     from deadline_agent import tools

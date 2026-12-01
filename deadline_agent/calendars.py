@@ -73,15 +73,21 @@ from .tools import WEEKDAY_NAMES
 
 # The universities Groot knows, in the order the drop box lists them.
 # "name" is the short name used in sentences, "full_name" is for the picker,
-# and "country" is a key of region.COUNTRIES (and of HOLIDAYS below).
+# "country" is a key of region.COUNTRIES (and of HOLIDAYS below), and
+# "time_zone" is the clock the university sets its due times on, which Groot
+# then uses for every date once the student chooses it (see tools.place).
 UNIVERSITIES = {
-    "uts": {"name": "UTS", "full_name": "University of Technology Sydney (UTS)", "country": "AU"},
-    "unsw": {"name": "UNSW", "full_name": "UNSW Sydney", "country": "AU"},
-    "usyd": {"name": "USyd", "full_name": "University of Sydney", "country": "AU"},
-    "mq": {"name": "Macquarie", "full_name": "Macquarie University", "country": "AU"},
-    "nus": {"name": "NUS", "full_name": "National University of Singapore (NUS)", "country": "SG"},
-    "ntu": {"name": "NTU", "full_name": "Nanyang Technological University (NTU)", "country": "SG"},
-    "smu": {"name": "SMU", "full_name": "Singapore Management University (SMU)", "country": "SG"},
+    "uts": {"name": "UTS", "full_name": "University of Technology Sydney (UTS)", "country": "AU",
+            "time_zone": "Australia/Sydney"},
+    "unsw": {"name": "UNSW", "full_name": "UNSW Sydney", "country": "AU", "time_zone": "Australia/Sydney"},
+    "usyd": {"name": "USyd", "full_name": "University of Sydney", "country": "AU", "time_zone": "Australia/Sydney"},
+    "mq": {"name": "Macquarie", "full_name": "Macquarie University", "country": "AU", "time_zone": "Australia/Sydney"},
+    "nus": {"name": "NUS", "full_name": "National University of Singapore (NUS)", "country": "SG",
+            "time_zone": "Asia/Singapore"},
+    "ntu": {"name": "NTU", "full_name": "Nanyang Technological University (NTU)", "country": "SG",
+            "time_zone": "Asia/Singapore"},
+    "smu": {"name": "SMU", "full_name": "Singapore Management University (SMU)", "country": "SG",
+            "time_zone": "Asia/Singapore"},
 }
 
 
@@ -504,6 +510,18 @@ def university_name(session: str) -> str:
     """The short name of the session's university, like "UTS" ("your university" for a session the student described)."""
     key = session_info(session)["university"]
     return UNIVERSITIES[key]["name"] if key in UNIVERSITIES else "your university"
+
+
+def university_time_zone(session: str) -> str:
+    """The clock a built-in session's university sets its due times on, like "Australia/Sydney" for UTS.
+
+    Raises ValueError for a session the student described themselves, whose
+    clock is the city they chose for it (see tools.place).
+    """
+    key = session_info(session)["university"]
+    if key not in UNIVERSITIES:
+        raise ValueError(f"{session!r} is a session the student described, so Groot has no time zone for it.")
+    return UNIVERSITIES[key]["time_zone"]
 
 
 def last_week(session: str) -> int:

@@ -11,7 +11,7 @@ and adds Groot's routes under /groot:
     POST /groot/api/delete    delete a deadline       JSON {"title"}
     POST /groot/api/edit      change a deadline       JSON {"title", "new_title", "due_date", "subject"}
     POST /groot/api/mark      save a mark or weight   JSON {"title", "mark_percent", "weight_percent"}
-    POST /groot/api/session   choose the session week numbers count in  JSON {"session"}
+    POST /groot/api/session   choose the session week numbers count in  JSON {"session", "time_zone"}
     POST /groot/api/reminders choose the calendar file's reminder times  JSON {"reminders": ["1d", "5h"]}
     POST /groot/api/paste     check or add a pasted list   JSON {"text", "save": true to add}
     POST /groot/api/export    download deadlines.ics  JSON {}
@@ -198,8 +198,12 @@ def edit(data: dict = Depends(json_from_groot)) -> dict:
 
 @router.post("/api/session")
 def session(data: dict = Depends(json_from_groot)) -> dict:
-    """Choose the university session that week numbers, like "friday week 7", count in. "" switches them off."""
-    return tools.choose_session(data.get("session"))
+    """Choose the university session that week numbers, like "friday week 7", count in. "" switches them off.
+
+    Its university also sets Groot's clock. For "My university is not listed",
+    time_zone is the time zone of the city the university is in.
+    """
+    return tools.choose_session(data.get("session"), data.get("time_zone"))
 
 
 @router.post("/api/reminders")
