@@ -608,7 +608,7 @@ def fake_gemini(monkeypatch):
 
 
 def test_online_check_warns_first_and_sends_exactly_one_request(all_good, fake_gemini, capsys):
-    from deadline_agent.model_choice import chosen_model  # gemini-3.5-flash, because tests/conftest.py clears GROOT_MODEL
+    from deadline_agent.model_choice import chosen_model  # gemini-3.5-flash-lite, because tests/conftest.py clears GROOT_MODEL
 
     assert check_setup.main(["--online"]) == 0
 
@@ -748,7 +748,7 @@ def run_setup(tmp_path, typed: str) -> tuple[subprocess.CompletedProcess, Path]:
 @needs_bash
 @pytest.mark.parametrize(
     "choice, model",
-    [("1", "gemini-3.5-flash-lite"), ("", "gemini-3.5-flash-lite"), ("2", "gemini-3.5-flash"), ("7", "gemini-3.5-flash-lite")],
+    [("1", "gemini-3.5-flash-lite"), ("", "gemini-3.5-flash-lite"), ("2", "gemini-3.6-flash"), ("7", "gemini-3.5-flash-lite")],
 )
 def test_setup_saves_the_key_and_the_chosen_model(tmp_path, choice, model):
     result, env_file = run_setup(tmp_path, f"{FAKE_KEY}\n{choice}\n")  # nothing typed for the country, so Australia
@@ -798,8 +798,8 @@ def test_both_setup_files_offer_the_same_two_models():
     for name in ("setup.sh", "setup_windows.bat"):
         text = (PROJECT / name).read_text(encoding="utf-8")
         assert "1. gemini-3.5-flash-lite: a much bigger free daily limit (recommended)" in text
-        assert "2. gemini-3.5-flash: a little more accurate, but only about 20 requests a day" in text
+        assert "2. gemini-3.6-flash: a bigger model, but often busy on the free tier" in text
         assert "GROOT_MODEL=" in text
     windows = (PROJECT / "setup_windows.bat").read_text(encoding="utf-8")
     assert 'set "GROOT_PICK=gemini-3.5-flash-lite"' in windows
-    assert 'if "%GROOT_CHOICE%"=="2" set "GROOT_PICK=gemini-3.5-flash"' in windows
+    assert 'if "%GROOT_CHOICE%"=="2" set "GROOT_PICK=gemini-3.6-flash"' in windows

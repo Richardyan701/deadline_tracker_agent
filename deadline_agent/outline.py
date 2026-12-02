@@ -38,7 +38,7 @@ from . import documents, model_choice, privacy
 from .model_choice import chosen_model
 from .tools import ISO_DATE, SUBJECT_CODE, WEEKDAY_NAMES
 
-# The same model as Groot (agent.py): gemini-3.5-flash, unless GROOT_MODEL in .env names another model.
+# The same model as Groot (agent.py): gemini-3.5-flash-lite, unless GROOT_MODEL in .env names another model.
 MODEL = chosen_model()
 
 # What the messages call the AI behind that model, like "Gemini" or "Groq"

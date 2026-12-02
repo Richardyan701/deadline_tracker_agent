@@ -24,12 +24,12 @@ def env_file(tmp_path, monkeypatch):
 
 
 def test_the_default_is_the_model_groot_was_measured_with():
-    assert DEFAULT_MODEL == "gemini-3.5-flash"
-    assert chosen_model() == "gemini-3.5-flash"
+    assert DEFAULT_MODEL == "gemini-3.5-flash-lite"
+    assert chosen_model() == "gemini-3.5-flash-lite"
 
 
 @pytest.mark.parametrize(
-    "name", ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-flash-lite-latest", "gemma-4-31b-it", "gemini-3.8-flash"]
+    "name", ["gemini-3.6-flash", "gemini-4-hydrogen", "gemini-flash-lite-latest", "gemma-4-31b-it", "gemini-3.8-flash"]
 )
 def test_a_gemini_model_named_in_the_file_is_used(env_file, name):
     env_file.write_text(f"GOOGLE_API_KEY=not-a-real-key\nGROOT_MODEL={name}\n", encoding="utf-8")
@@ -37,14 +37,14 @@ def test_a_gemini_model_named_in_the_file_is_used(env_file, name):
 
 
 def test_spaces_around_the_name_are_ignored(monkeypatch):
-    monkeypatch.setenv("GROOT_MODEL", "  gemini-3.5-flash-lite  ")
-    assert chosen_model() == "gemini-3.5-flash-lite"
+    monkeypatch.setenv("GROOT_MODEL", "  gemini-3.6-flash  ")
+    assert chosen_model() == "gemini-3.6-flash"
 
 
 def test_the_environment_wins_over_the_file(env_file, monkeypatch):
-    env_file.write_text("GROOT_MODEL=gemini-3.1-flash-lite\n", encoding="utf-8")
-    monkeypatch.setenv("GROOT_MODEL", "gemini-3.5-flash-lite")
-    assert chosen_model() == "gemini-3.5-flash-lite"
+    env_file.write_text("GROOT_MODEL=gemini-3.8-flash\n", encoding="utf-8")
+    monkeypatch.setenv("GROOT_MODEL", "gemini-3.6-flash")
+    assert chosen_model() == "gemini-3.6-flash"
 
 
 @pytest.mark.parametrize("value", ["", "   "])
@@ -142,22 +142,21 @@ def test_without_the_litellm_library_groot_falls_back_to_gemini_with_a_warning(m
 
 
 def test_a_gemini_model_gets_the_other_gemini_models_as_backups():
-    assert model_choice.model_chain() == ["gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]
+    assert model_choice.model_chain() == ["gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-3.8-flash"]
 
 
 def test_the_chosen_model_goes_first_and_is_not_repeated(monkeypatch):
-    monkeypatch.setenv("GROOT_MODEL", "gemini-3.5-flash-lite")
-    # 3.1 Flash-Lite comes before 3.5 Flash, because it failed far less often in the week of hourly checks
-    assert model_choice.model_chain() == ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.5-flash"]
+    monkeypatch.setenv("GROOT_MODEL", "gemini-3.8-flash")
+    assert model_choice.model_chain() == ["gemini-3.8-flash", "gemini-3.6-flash"]
     monkeypatch.setenv("GROOT_MODEL", "gemma-4-31b-it")
-    assert model_choice.model_chain()[0] == "gemma-4-31b-it" and len(model_choice.model_chain()) == 4
+    assert model_choice.model_chain()[0] == "gemma-4-31b-it" and len(model_choice.model_chain()) == 3
 
 
 @pytest.mark.parametrize("value", ["off", "OFF", " Off "])
 def test_backups_can_be_turned_off(monkeypatch, value):
     monkeypatch.setenv("GROOT_BACKUPS", value)
-    assert model_choice.model_chain() == ["gemini-3.5-flash"]
-    assert model_choice.chat_model() == "gemini-3.5-flash"
+    assert model_choice.model_chain() == ["gemini-3.5-flash-lite"]
+    assert model_choice.chat_model() == "gemini-3.5-flash-lite"
 
 
 def test_another_companys_model_gets_no_backups(monkeypatch):
@@ -173,3 +172,12 @@ def test_the_chat_model_moves_on_when_one_is_busy_used_up_or_retired():
     assert isinstance(model, FallbackModel)
     assert model.models == model_choice.model_chain()
     assert {404, 429, 500, 502, 503, 504} <= model.retriable_status_codes
+
+
+@pytest.mark.parametrize("name", ["gemini-3.1-flash-lite", "gemini-3.1-flash-lite-preview"])
+def test_gemini_3_1_flash_lite_is_never_used(name, monkeypatch, caplog):
+    monkeypatch.setenv("GROOT_MODEL", name)
+    with caplog.at_level(logging.WARNING):
+        assert chosen_model() == DEFAULT_MODEL
+    assert "which Groot never uses" in caplog.text
+    assert not any(model.startswith("gemini-3.1-flash-lite") for model in model_choice.BACKUP_MODELS)

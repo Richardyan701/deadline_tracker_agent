@@ -71,12 +71,12 @@ Measured with the real Gemini model, not just claimed:
 
 | Test | Result |
 | --- | --- |
-| **Reading 5 real UTS outlines** | 93% of assessments found, none invented, **0 silently wrong dates** |
+| **Reading 5 real UTS outlines** | **28 of 28 assessments found** with Flash-Lite, none invented, every weight right; 1 exam's timing misread |
 | **Reading 1 real outline each from UNSW, USyd and Macquarie** | Every assessment, weight and week read correctly |
-| **69 realistic student messages** (dates, listing, editing, marking done, off-topic, prompt-injection attempts) | **68 of 69 passed** with the lighter Flash-Lite. Gemini 3.5 Flash passed all 63 of the earlier cases |
+| **69 realistic student messages** (dates, listing, editing, marking done, off-topic, prompt-injection attempts) | **68 of 69 passed** with Flash-Lite. Gemini 3.5 Flash passed all 63 of the earlier cases |
 | **Automated tests** | About 2,800, run on Python 3.11, 3.13 and 3.14 on every change |
 
-Gemini does not answer the same way every time, and these are small samples, so read them as "no failures in these runs", not "it never fails". The weak spot was one outline (31265), where Groot missed two items and got two weights wrong. Full tables are in the [reference](docs/reference.md#results-so-far).
+Gemini does not answer the same way every time, and these are small samples, so read them as "no failures in these runs", not "it never fails". The weak spot: one final exam held in the week 12 tutorial was read as plain "week 12", so check exam dates in the review table. (Gemini 3.5 Flash instead missed two items in outline 31265.) Full tables are in the [reference](docs/reference.md#results-so-far).
 
 ## Why does Groot feel similar to Notion?
 
@@ -113,9 +113,9 @@ Because both give you one place to keep your study life in order: a list of task
 
 ## Things to know
 
-- **The free limit on the default model is small:** about 20 requests a day, which is roughly 8 to 10 chat messages. Groot tells you politely when you hit it, and the home page never uses the AI.
+- **Groot uses Gemini 3.5 Flash-Lite,** which has a big free daily limit (more than 120 requests in one evening without hitting it). Groot tells you politely if you ever hit a limit, and the home page never uses the AI.
 - **When Gemini is busy** ("high demand"), Groot quietly hands your message to another free Gemini model with the same key. You only see an error if they are all busy. See [When Gemini is busy](docs/reference.md#when-gemini-is-busy).
-- **You can get a much bigger limit for free.** Add `GROOT_MODEL=gemini-3.5-flash-lite` to `deadline_agent/.env` and restart. Flash-Lite ran more than 120 requests in one evening without hitting a limit. See [Choosing another Gemini model](docs/reference.md#choosing-another-gemini-model).
+- **You can pick a bigger Gemini model,** like `GROOT_MODEL=gemini-3.6-flash` in `deadline_agent/.env`, but on the free tier the bigger models are often busy. See [Choosing another Gemini model](docs/reference.md#choosing-another-gemini-model).
 - **You can use another company's AI instead:** Groq, OpenAI (ChatGPT), Anthropic (Claude), xAI (Grok), DeepSeek, OpenRouter, or a model on your own computer with Ollama. It takes two lines in `.env`, and Groot's pages then say where your words go. Only Gemini models have been measured, and other models read outlines as text only. See [Using a model from another company](docs/reference.md#using-a-model-from-another-company).
 - **Check the review table before saving imported deadlines.** Gemini can misread an outline.
 - **Seven universities are built in, from the current 2026 semester to the end of 2027:** four in Sydney and three in Singapore. Each year's dates are added by hand from the official calendars, and Groot tells you when a calendar has run out. NTU's August to December 2027 dates are marked "indicative" by NTU. For any other university or term, you type the session's dates yourself.

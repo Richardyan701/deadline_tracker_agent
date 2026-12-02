@@ -221,7 +221,7 @@ def groot_instruction(context: ReadonlyContext) -> str:
 
 
 root_agent = Agent(
-    model=chat_model(),  # gemini-3.5-flash, unless GROOT_MODEL in .env names another model (model_choice.py)
+    model=chat_model(),  # gemini-3.5-flash-lite, unless GROOT_MODEL in .env names another model (model_choice.py)
     name="agent_groot",
     description="Keeps university students from missing any deadlines for their homework, projects, and assignments.",
     instruction=groot_instruction,
