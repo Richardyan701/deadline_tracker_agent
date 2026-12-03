@@ -310,7 +310,7 @@ def test_the_page_script_shows_each_university_only_the_fields_it_can_use():
 
 def test_the_page_warns_about_gemini_requests_before_preview(client):
     text = client.get("/groot/import").text
-    warning = text.index("each outline uses one Gemini request. Gemini's free tier allows 20 requests a day")
+    warning = text.index("each outline uses one Gemini request. Check your files first.")
     assert warning < text.index('id="preview-button"')  # the warning comes before the button
 
 

@@ -57,11 +57,11 @@ if [ "$replace" = "y" ] || [ "$replace" = "Y" ]; then
     echo
     echo "Which Gemini model should Groot use?"
     echo "  1. gemini-3.5-flash-lite: a much bigger free daily limit (recommended)"
-    echo "  2. gemini-3.5-flash: a little more accurate, but only about 20 requests a day"
+    echo "  2. gemini-3.6-flash: a bigger model, but often busy on the free tier"
     model="gemini-3.5-flash-lite"
     read -r -p "Type 1 or 2 and press Enter (Enter alone picks 1): " choice || true
     if [ "$choice" = "2" ]; then
-        model="gemini-3.5-flash"
+        model="gemini-3.6-flash"
     fi
     printf 'GROOT_MODEL=%s\n' "$model" >> "$ENV_FILE"
     echo

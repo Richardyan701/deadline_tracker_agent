@@ -216,8 +216,8 @@ def test_with_the_default_model_the_pages_say_what_they_always_said():
         "numbers, tax file numbers, passwords and similar details when it spots them, but it cannot spot everything."
     )
     assert pages.import_warnings() == [
-        "Preview sends each outline to Gemini, and each outline uses one Gemini request. Gemini's free tier allows "
-        "20 requests a day, so check your files first. The timetable and the Canvas link do not use Gemini.",
+        "Preview sends each outline to Gemini, and each outline uses one Gemini request. Check your files first. "
+        "The timetable and the Canvas link do not use Gemini.",
         "Privacy: outlines you preview are sent to Google's Gemini, and on the free tier Google may use and review them. "
         "Do not upload anything with sensitive personal details, such as your student ID. Groot takes out card numbers, "
         "tax file numbers, passwords and similar details it spots before sending, but it cannot spot everything, and it "

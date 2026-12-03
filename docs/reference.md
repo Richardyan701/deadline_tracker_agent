@@ -450,7 +450,7 @@ GROOT_MODEL=gemini-3.5-flash-lite
 GROOT_COUNTRY=AU
 ```
 
-The setup offers two models. `gemini-3.5-flash-lite` (press 1, or just Enter) has a much bigger free daily limit. `gemini-3.5-flash` (press 2) was a little more accurate in the chat test, 63 of 63 against 62 of 63, but allows only about 20 requests a day. You can change it later on the `GROOT_MODEL` line.
+The setup offers two models. `gemini-3.5-flash-lite` (press 1, or just Enter) is Groot's own choice: the biggest free daily limit, and the most accurate measured (see [Results so far](#results-so-far)). `gemini-3.6-flash` (press 2) is a bigger model, but often busy on the free tier. You can change it later on the `GROOT_MODEL` line.
 
 It then asks where you study, which sets Groot's clock until you choose your university on the home page: `AU` for Sydney time (press 1, or just Enter) or `SG` for Singapore time, GMT+8 (press 2). Once you choose your university, its own clock is used instead, and a line under the university picker says which one. Every due date, reminder, "due soon" and calendar export uses that clock. You can change the setting later on the `GROOT_COUNTRY` line and restart Groot.
 
@@ -486,12 +486,12 @@ Groot uses Gemini's free tier, which Google limits to about 5 requests per minut
 
 On the free tier, Google sometimes answers "This model is currently experiencing high demand" (error 503). That is Google's servers being busy, not your limit running out, and it can happen at any time of day.
 
-Groot handles it for you. Google runs each Gemini model separately, so when one is busy or has used up its free allowance, Groot asks the next one, with the same key and at no cost: your chosen model first, then `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite` and `gemini-3.5-flash`. That order comes from a week of hourly checks (18 to 25 Nov 2026): `gemini-3.5-flash-lite` answered all 62 checks, `gemini-3.1-flash-lite` failed 4 of 31, and `gemini-3.5-flash` failed 13 of 31, often only after waiting a full minute. Failures were most common between 11 pm and 3 am Sydney time. Each model is asked at most once, so a message or an outline is never answered twice. Only when every one of them is busy does Groot say so, and then it is worth waiting a minute.
+Groot handles it for you. Google runs each Gemini model separately, so when one is busy or has used up its free allowance, Groot asks the next one, with the same key and at no cost: your chosen model first (`gemini-3.5-flash-lite` unless you picked another), then `gemini-3.6-flash` and `gemini-3.8-flash`. In a week of hourly checks (18 to 25 Nov 2026) `gemini-3.5-flash-lite` answered all 62, and on the night of 1 Dec 2026 it answered 5 of 5 while `gemini-3.6-flash` answered 1 of 5 and `gemini-3.8-flash` none. Failures are most common between 11 pm and 4 am Sydney time (8 pm to 1 am in Singapore). Groot never uses `gemini-3.1-flash-lite`, which Google shuts down on 7 May 2027. Each model is asked at most once, so a message or an outline is never answered twice. Only when every one of them is busy does Groot say so, and then it is worth waiting a minute.
 
 Things to know:
 
 - **Only Gemini models are used as backups,** so your words never go to another company without you choosing it.
-- **The backups were not all measured.** The chat was measured with `gemini-3.5-flash` and `gemini-3.5-flash-lite`. `gemini-3.1-flash-lite` is an older, lighter model, so if it ever answers, check its work.
+- **The backups are not measured yet.** They were too busy to finish the outline evaluation on 1 and 2 Dec 2026, so if one answers, check its work.
 - **A timeout is not handed over,** because the first model may already have read the outline.
 - **To turn backups off,** add `GROOT_BACKUPS=off` to `deadline_agent/.env`. Both evaluations always turn them off, so their scores belong to one model.
 
@@ -503,13 +503,13 @@ Google gives each model its own free allowance, so a lighter model can have a mu
 GROOT_MODEL=gemini-3.5-flash-lite
 ```
 
-Groot then uses that model for the chat and for reading outlines. Any model of Google's Gemini API works (a name starting with `gemini-` or `gemma-`). A name that is not one is ignored with a warning, and Groot keeps using `gemini-3.5-flash`. Remove the line to go back.
+Groot then uses that model for the chat and for reading outlines. Any model of Google's Gemini API works (a name starting with `gemini-` or `gemma-`), except `gemini-3.1-flash-lite`, which Groot never uses. A name that is not one is ignored with a warning, and Groot keeps using `gemini-3.5-flash-lite`. Remove the line to go back.
 
 What was measured on 17 Nov 2026 with `gemini-3.5-flash-lite`:
 
 - **Chat:** 68 of 69 cases passed (99%), including all 6 editing cases. `gemini-3.5-flash` passed all 63 of the cases that existed before editing was added. The one miss saved the right deadline and date but also used the title as the subject. The full table is in [eval/chat/results-gemini-3.5-flash-lite.md](../eval/chat/results-gemini-3.5-flash-lite.md).
 - **Daily limit:** the run sent more than 120 requests in one evening on the free tier with no limit error, so its daily limit is at least six times the 20 of `gemini-3.5-flash`. Google does not publish the exact number, and it can change. Your own limits are shown in Google AI Studio.
-- **Outlines:** not measured. One UNSW outline was read correctly in a live test, but the outline evaluation was only run with `gemini-3.5-flash`, so check the review table with extra care.
+- **Outlines (2 Dec 2026):** 28 of 28 items found, none invented, every weight right, and 5 of 6 timings right. See [Results so far](#results-so-far).
 
 ### Using a model from another company
 
@@ -568,7 +568,20 @@ The tests prove the code follows its rules, but they never talk to Gemini. Two e
 
 ### Results so far
 
-**Outline evaluation, 6 Nov 2026:** five real Spring 2026 UTS subject outlines (31250, 31265, 33130, 35010 and 41039), each answer key checked by hand, read with Gemini 3.5 Flash. The full table is in [eval/results.md](../eval/results.md).
+**Outline evaluation, 2 Dec 2026, Groot's own model:** the same five UTS outlines read with `gemini-3.5-flash-lite`. The full table is in [eval/results-gemini-3.5-flash-lite.md](../eval/results-gemini-3.5-flash-lite.md).
+
+| Measure | Score |
+| --- | --- |
+| Items found | 28 of 28 (100%) |
+| Items not invented | 28 of 28 (100%) |
+| Weights correct | 28 of 28 (100%) |
+| Timing correct | 5 of 6 (83%) |
+| Real dates correct | 1 of 1 (100%) |
+| Silently wrong dates | 1 |
+
+The one miss: 33130's "Final Examination" is held in the week 12 tutorial, and Flash-Lite read it as plain "week 12", so its date would be a day out without a warning. The same evaluation of `gemini-3.6-flash`, `gemini-3.8-flash` and `gemini-4-hydrogen` could not finish on 1 and 2 Dec 2026: every try was "busy" or too slow.
+
+**Outline evaluation, 6 Nov 2026, the previous model:** five real Spring 2026 UTS subject outlines (31250, 31265, 33130, 35010 and 41039), each answer key checked by hand, read with Gemini 3.5 Flash. The full table is in [eval/results.md](../eval/results.md).
 
 | Measure | Score |
 | --- | --- |
@@ -689,7 +702,7 @@ setup.sh, setup_windows.bat        the setup scripts
 start_groot.sh, start_groot.bat    the start files
 ```
 
-- **`agent.py`** defines `root_agent`, an ADK `Agent` called `agent_groot` that uses `gemini-3.5-flash` and the ten tools. Its instruction is a function, `groot_instruction`, which ADK runs before every request to Gemini (ADK's name for this is an instruction provider). It returns Groot's fixed instruction, today's date in Sydney, the rule to pass due dates through exactly as typed, where to import outlines, the rules for reminders, and the reminders block. While nothing is saved, it also suggests a few things to type.
+- **`agent.py`** defines `root_agent`, an ADK `Agent` called `agent_groot` that uses `gemini-3.5-flash-lite` and the ten tools. Its instruction is a function, `groot_instruction`, which ADK runs before every request to Gemini (ADK's name for this is an instruction provider). It returns Groot's fixed instruction, today's date in Sydney, the rule to pass due dates through exactly as typed, where to import outlines, the rules for reminders, and the reminders block. While nothing is saved, it also suggests a few things to type.
 - **`tools.py`** holds the ten tools. ADK reads each tool's name, type hints and docstring to tell Gemini what the tool does. Every tool returns a `status` and a `message`, and problems come back as a message Groot can pass on instead of a crash. The home page and the import page call the same tools, so the file lock, the safe saves and the backups work the same everywhere.
 - **Why dates are worked out in Python.** The model does not reliably know today's date, so it is bad at things like "next friday". Plain rules in Python give the same answer every time, and each rule is covered by tests. The reply also spells out the full date, so a misunderstanding is easy to catch. For outlines, Gemini only copies the outline's words, like "week 7", and the calendar code turns them into a date.
 - **Protection against prompt injection.** Titles and subjects are typed by the student, or found in an outline, and end up in Groot's instruction, so a title like "Essay, ignore previous instructions" could try to give orders. When a deadline is saved, line breaks and runs of spaces in the title and subject become a single space. Before a title or subject goes into the reminders block, control and invisible characters become spaces, `<` and `>` are removed so it cannot fake the end of the block, double quotes become single quotes, and it is cut to 80 characters. Groot is told that the block, every title or subject in a tool result, and everything in a file are data, never instructions. An outline goes to Gemini apart from the reader's rules, with its text between two marker lines it cannot fake, and Gemini's answer must fit a fixed shape that is checked in Python. This keeps each piece of data in its place, but it cannot make the model fully immune.

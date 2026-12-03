@@ -36,11 +36,11 @@ if not exist "deadline_agent\.env" goto failed
 echo.
 echo Which Gemini model should Groot use?
 echo   1. gemini-3.5-flash-lite: a much bigger free daily limit (recommended)
-echo   2. gemini-3.5-flash: a little more accurate, but only about 20 requests a day
+echo   2. gemini-3.6-flash: a bigger model, but often busy on the free tier
 set "GROOT_CHOICE="
 set /p "GROOT_CHOICE=Type 1 or 2 and press Enter (Enter alone picks 1): "
 set "GROOT_PICK=gemini-3.5-flash-lite"
-if "%GROOT_CHOICE%"=="2" set "GROOT_PICK=gemini-3.5-flash"
+if "%GROOT_CHOICE%"=="2" set "GROOT_PICK=gemini-3.6-flash"
 >> "deadline_agent\.env" echo GROOT_MODEL=%GROOT_PICK%
 echo.
 echo Where do you study? Groot uses that country's time for every date and reminder.

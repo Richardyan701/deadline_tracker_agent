@@ -610,7 +610,7 @@ def test_a_busy_or_used_up_model_hands_the_outline_to_the_next_one(error, caplog
     items = extract_items(PDF, client=client)
 
     assert [item["name"] for item in items] == ["Skills Test 1"]
-    assert client.models.calls == ["gemini-3.5-flash", "gemini-3.5-flash-lite"]
+    assert client.models.calls == ["gemini-3.5-flash-lite", "gemini-3.6-flash"]
     assert "so Groot is trying a backup model" in caplog.text
 
 
@@ -620,7 +620,7 @@ def test_every_backup_is_tried_once_and_then_the_student_is_told_it_is_busy():
     with pytest.raises(outline.OutlineBusyError) as caught:
         extract_items(PDF, client=client)
 
-    assert client.models.calls == ["gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]
+    assert client.models.calls == ["gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-3.8-flash"]
     assert str(caught.value) == outline.BUSY_MESSAGE
 
 
@@ -629,7 +629,7 @@ def test_a_timeout_is_not_tried_on_another_model():
     client = changing_client(busy(504, "DEADLINE_EXCEEDED"), answer(raw_item()))
     with pytest.raises(outline.OutlineTimeoutError):
         extract_items(PDF, client=client)
-    assert client.models.calls == ["gemini-3.5-flash"]
+    assert client.models.calls == ["gemini-3.5-flash-lite"]
 
 
 def test_with_backups_off_only_the_chosen_model_is_asked(monkeypatch):
@@ -637,7 +637,7 @@ def test_with_backups_off_only_the_chosen_model_is_asked(monkeypatch):
     client = changing_client(busy(), answer(raw_item()))
     with pytest.raises(outline.OutlineBusyError):
         extract_items(PDF, client=client)
-    assert client.models.calls == ["gemini-3.5-flash"]
+    assert client.models.calls == ["gemini-3.5-flash-lite"]
 
 
 def test_a_bad_request_that_is_not_about_the_key_is_not_called_a_key_problem():

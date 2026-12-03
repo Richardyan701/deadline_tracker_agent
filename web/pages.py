@@ -160,10 +160,7 @@ def import_warnings() -> list[str]:
     model = model_choice.chosen_model()
     ai = model_choice.provider_of(model)["name"]
     uses = f"Preview sends each outline to {ai}, and each outline uses one {ai} request."
-    if model == model_choice.DEFAULT_MODEL:
-        uses += " Gemini's free tier allows 20 requests a day, so check your files first."
-    else:
-        uses += " Check your files first."
+    uses += " Check your files first."
     uses += f" The timetable and the Canvas link do not use {ai}."
 
     do_not = "Do not upload anything with sensitive personal details, such as your student ID."

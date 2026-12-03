@@ -1,9 +1,9 @@
 """Which AI model Groot uses, for the chat and for reading outlines.
 
-Groot uses Google's gemini-3.5-flash unless deadline_agent/.env has a line
+Groot uses Google's gemini-3.5-flash-lite unless deadline_agent/.env has a line
 like one of these:
 
-    GROOT_MODEL=gemini-3.5-flash-lite        another Gemini model, with the same Google key
+    GROOT_MODEL=gemini-3.6-flash             another Gemini model, with the same Google key
     GROOT_MODEL=groq/openai/gpt-oss-120b     a model from another company, written "provider/model"
 
 A model from another company also needs that company's own key in the same
@@ -12,7 +12,7 @@ file, for example GROQ_API_KEY=... (PROVIDERS below lists each key's name).
 Why choose another one: every model has its own free allowance and its own
 strengths. The price is that another model can be worse at using Groot's
 tools or at reading outlines. Groot's accuracy was measured with
-gemini-3.5-flash, and the chat was also measured with gemini-3.5-flash-lite.
+gemini-3.5-flash-lite and gemini-3.5-flash (see docs/reference.md, Results so far).
 
 Gemini models are run by ADK's own Gemini code. Every other model is run
 through LiteLLM, a library that speaks to many companies' models in one way.
@@ -27,8 +27,10 @@ from dotenv import dotenv_values
 
 logger = logging.getLogger(__name__)
 
-# The model Groot was built and measured with
-DEFAULT_MODEL = "gemini-3.5-flash"
+# The model Groot uses unless GROOT_MODEL names another. On 2 Dec 2026 it read 28 of 28 items in
+# the outline evaluation (gemini-3.5-flash: 26 of 28), passed 68 of 69 chat cases, has a much bigger
+# free daily limit, and answered every busy check, even at night when the bigger models did not.
+DEFAULT_MODEL = "gemini-3.5-flash-lite"
 
 # The setting's name in deadline_agent/.env
 SETTING = "GROOT_MODEL"
@@ -37,11 +39,15 @@ SETTING = "GROOT_MODEL"
 # too busy ("high demand", which is common on the free tier) or has used up
 # its free allowance. Google runs each model separately and gives each its
 # own allowance, and they all use the same key, so this costs nothing.
-# The order comes from a week of hourly checks (18 to 25 Nov 2026, see docs/reference.md):
-# gemini-3.5-flash-lite answered every time, gemini-3.1-flash-lite failed 4 of 31 checks,
-# and gemini-3.5-flash failed 13 of 31, often only after waiting a full minute.
-# Only gemini-3.5-flash and gemini-3.5-flash-lite were measured on the chat evaluation.
-BACKUP_MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.5-flash"]
+# Both backups are bigger models that are often busy on the free tier (on the night of 1 Dec 2026
+# gemini-3.6-flash answered 1 of 5 checks and gemini-3.8-flash 0 of 5), so they come after
+# Flash-Lite, but when one answers it is a stronger model. Neither has an outline score yet.
+# (gemini-3.5-flash is no longer listed: Google now answers it with gemini-3.6-flash.)
+BACKUP_MODELS = ["gemini-3.6-flash", "gemini-3.8-flash"]
+
+# Models Groot never uses, even when GROOT_MODEL names one: gemini-3.1-flash-lite (and its
+# previews) shuts down on 7 May 2027, and the user chose on 2 Dec 2026 never to use it.
+NEVER_USED = ("gemini-3.1-flash-lite",)
 
 # Set GROOT_BACKUPS=off in .env to use only the chosen model
 BACKUPS_SETTING = "GROOT_BACKUPS"
@@ -100,6 +106,8 @@ def chosen_model() -> str:
     value = _setting(SETTING)
     if not value:
         return DEFAULT_MODEL
+    if value.startswith(NEVER_USED):
+        return _use_default(value, "which Groot never uses (Google shuts it down on 7 May 2027)")
     if MODEL_NAME.fullmatch(value):
         return value
     other = OTHER_MODEL_NAME.fullmatch(value)
