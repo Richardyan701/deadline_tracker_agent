@@ -400,6 +400,7 @@ def test_every_request_that_changes_something_is_saved():
     changes = set(re.findall(r'"([a-z]+)"', listed))
     assert changes == {
         "add", "done", "delete", "edit", "mark", "session", "reminders", "paste", "export", "restore", "sample", "removeexamples",
+        "merge",
     }
     for action in changes | {"backup"}:
         assert ask(action)["message"] != "Groot does not know that request.", action
@@ -424,3 +425,69 @@ def test_the_laptop_version_shows_the_tab_icon():
     icon = client.get("/groot/static/icon-32.png")
     assert icon.status_code == 200 and icon.headers["content-type"] == "image/png"
     assert icon.content == (WEBSITE / "icons" / "icon-32.png").read_bytes()
+
+
+# ---------- moving deadlines between Safari and the Home Screen icon (copy, then paste) ----------
+
+
+def copied():
+    """What "Copy my deadlines" puts on the clipboard: the backup's text."""
+    return ask("backup")["backup"]
+
+
+def test_pasting_into_an_empty_copy_brings_every_deadline_and_the_university():
+    ask("session", {"session": "AUT2027"})
+    ask("add", {"title": "Essay", "due_date": "friday week 3 5pm", "subject": "Writing"})
+    ask("add", {"title": "Quiz", "due_date": "next friday 5pm", "subject": ""})
+    text = copied()
+    ask("restore", {"backup": json.dumps({"format": browser.BACKUP_FORMAT, "deadlines": [], "session": ""})})  # the empty icon
+    ask("session", {"session": ""})
+    assert titles() == [] and tools._chosen_session() is None
+
+    result = ask("merge", {"backup": text})
+
+    assert result == {"status": "success", "message": "Added 2 deadlines from your other copy of Groot. Your university came across too."}
+    assert sorted(titles()) == ["Essay", "Quiz"]
+    assert tools._chosen_session() == "AUT2027"
+
+
+def test_pasting_keeps_what_is_here_and_never_adds_a_deadline_twice():
+    ask("add", {"title": "Essay", "due_date": "next friday 5pm", "subject": ""})
+    text = copied()
+    ask("add", {"title": "Lab report", "due_date": "next monday 9am", "subject": ""})
+
+    first = ask("merge", {"backup": text})
+    second = ask("merge", {"backup": text})
+
+    assert first["message"] == "All of those deadlines were already here, so nothing changed."
+    assert second == first
+    assert sorted(titles()) == ["Essay", "Lab report"]
+
+
+def test_pasting_does_not_change_a_university_already_chosen_here():
+    ask("session", {"session": "UNSW_T1_2027"})
+    other = json.dumps({"format": browser.BACKUP_FORMAT, "session": "AUT2027", "reminders": ["1h"],
+                        "deadlines": [{"title": "Essay", "due_date": "2027-03-05 17:00", "subject": "", "done": False}]})
+    assert ask("merge", {"backup": other})["message"] == "Added 1 deadline from your other copy of Groot."
+    assert tools._chosen_session() == "UNSW_T1_2027"
+
+
+@pytest.mark.parametrize("text", ["", "hello", "[]", '{"format": "something-else", "deadlines": []}', None, 7])
+def test_pasting_something_else_changes_nothing(text):
+    ask("add", {"title": "Essay", "due_date": "next friday 5pm", "subject": ""})
+    result = ask("merge", {"backup": text})
+    assert result["status"] == "error" and "isn't a copy of Groot's deadlines" in result["message"]
+    assert titles() == ["Essay"]
+
+
+def test_the_website_offers_copy_and_paste_and_asks_in_social_apps():
+    page = browser.home_html()
+    assert 'id="copy-move-button"' in page and 'id="paste-move-button"' in page and 'id="move-box" class="field" hidden' in page
+    code = (ROOT / "website" / "app.js").read_text(encoding="utf-8")
+    assert '"removeexamples", "merge",' in code  # saved straight after
+    for app in ["Instagram", "WeChat", "Discord", "Telegram", "TikTok", "Messenger", "LINE", "X"]:
+        assert f'"{app}"]' in code
+    assert '[/; wv\\)/, "another app"]' in code  # any other Android app's built-in browser
+    assert code.index("offerRealBrowser();") < code.index("showSavedWhileLoading();") < code.index("await start();")
+    index = (ROOT / "website" / "index.html").read_text(encoding="utf-8")
+    assert "Open Groot in your own browser instead?" in index and 'id="inapp-yes"' in index and 'id="inapp-no"' in index

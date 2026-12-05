@@ -112,6 +112,8 @@ def handle(action: str, body: str) -> dict:
         return backup()
     if action == "restore":
         return restore(data.get("backup"))
+    if action == "merge":
+        return merge(data.get("backup"))
     if action == "sample":
         return add_sample()
     if action == "removeexamples":
@@ -169,6 +171,49 @@ def restore(text) -> dict:
         message += " Your university session was restored too."
     if reminders is not None:
         tools.choose_reminders(reminders)  # an older backup has none, and a broken list is refused and ignored
+    return {"status": "success", "message": message}
+
+
+def merge(text) -> dict:
+    """Add the deadlines from another copy of Groot on this device to this one, keeping everything here.
+
+    On an iPhone, Safari and the Home Screen icon keep separate storage, so a
+    student copies their deadlines in one (the backup's text, through the
+    clipboard) and pastes them in the other. A deadline whose title is
+    already here is skipped, so pasting twice adds nothing twice. The session
+    and reminder times come across only when none are chosen here yet.
+    """
+    refused = {
+        "status": "error",
+        "message": "That isn't a copy of Groot's deadlines. Press Copy my deadlines in your other Groot first, then paste here.",
+    }
+    try:
+        saved = json.loads(text) if isinstance(text, str) else None
+    except ValueError:
+        return refused
+    if not (isinstance(saved, dict) and saved.get("format") == BACKUP_FORMAT and tools._looks_valid(saved.get("deadlines"))):
+        return refused
+    with tools._file_lock:
+        deadlines = tools._load_deadlines()
+        new = [d for d in saved["deadlines"] if tools._find(deadlines, d["title"]) is None]
+        new = [d for i, d in enumerate(new) if tools._find(new[:i], d["title"]) is None]  # no repeats within the copy either
+        try:
+            tools._save_deadlines(deadlines + new)
+        except OSError as error:
+            return tools._not_saved(error)
+    skipped = len(saved["deadlines"]) - len(new)
+    if not new:
+        message = "All of those deadlines were already here, so nothing changed."
+    else:
+        message = f"Added {tools._plural(len(new), 'deadline')} from your other copy of Groot."
+        if skipped:
+            message += " 1 was already here." if skipped == 1 else f" {skipped} were already here."
+    session, reminders = saved.get("session"), saved.get("reminders")
+    if tools._chosen_session() is None and isinstance(session, str) and session:
+        if tools.choose_session(session)["status"] == "success":
+            message += " Your university came across too."
+    if "reminders" not in tools._settings() and reminders is not None:
+        tools.choose_reminders(reminders)
     return {"status": "success", "message": message}
 
 

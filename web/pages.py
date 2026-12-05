@@ -241,6 +241,17 @@ WEBSITE_SECTION = """<section aria-labelledby="browser-heading">
 <input id="restore-input" class="visually-hidden" type="file" accept=".json,application/json">
 <label for="restore-input" class="button secondary">Restore a backup</label>
 </div>
+<h3>Moving to the Home Screen icon?</h3>
+<p class="hint">On an iPhone, Safari and the Home Screen icon keep separate copies. Press Copy here, then Paste in the other one.</p>
+<div class="actions">
+<button type="button" id="copy-move-button" class="secondary">Copy my deadlines</button>
+<button type="button" id="paste-move-button" class="secondary">Paste my deadlines</button>
+</div>
+<div id="move-box" class="field" hidden>
+<label for="move-text">Paste here (touch and hold, then Paste)</label>
+<textarea id="move-text" rows="3" spellcheck="false"></textarea>
+<button type="button" id="move-add">Add these</button>
+</div>
 <p id="browser-message" class="message" role="status"></p>
 </section>"""
 

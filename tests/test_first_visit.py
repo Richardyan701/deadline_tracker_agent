@@ -98,9 +98,9 @@ def test_the_website_shows_groot_only_once_its_buttons_work():
 def test_the_website_explains_an_old_browser_and_an_app_browser():
     code = (ROOT / "website" / "app.js").read_text(encoding="utf-8")
     assert "Groot needs Safari 16.4 or newer (on an iPhone, iOS 16.4)" in code
-    assert "function suggestRealBrowser()" in code and "suggestRealBrowser();" in code
+    assert "function offerRealBrowser()" in code and "offerRealBrowser();" in code
     page = (ROOT / "website" / "index.html").read_text(encoding="utf-8")
-    assert '<div id="inapp-tip" class="warning time-zone-notice" role="status" hidden>' in page
+    assert '<div id="inapp-tip" class="warning time-zone-notice" role="alertdialog" aria-labelledby="inapp-text" hidden>' in page
 
 
 def test_a_shared_link_shows_a_title_description_and_picture():
@@ -147,7 +147,7 @@ def test_the_website_fetches_its_files_at_once_shows_saved_deadlines_while_loadi
     assert "const [files] = await Promise.all([grootFiles, pyodide.loadPackage(\"tzdata\")]);" in code
     assert order(code, "showSavedWhileLoading();", "await start();") == sorted(order(code, "showSavedWhileLoading();", "await start();"))
     assert 'new URLSearchParams(location.search).has("timing")' in code
-    assert "|Telegram/;" in code
+    assert '[/Telegram/, "Telegram"]' in code
 
 
 def test_the_iphone_tip_says_to_add_groot_to_the_home_screen_before_adding_deadlines():

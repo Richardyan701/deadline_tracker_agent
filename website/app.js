@@ -15,13 +15,15 @@ const FILES = {deadlines: `${DATA}/deadlines.json`, settings: `${DATA}/groot_set
 const KEYS = {deadlines: "groot-deadlines", settings: "groot-settings"};
 const LAST_BACKUP = "groot-last-backup";
 const INSTALL_SEEN = "groot-install-tip-seen";
+const MOVE_SEEN = "groot-move-tip-seen";
+const IN_APP_DECLINED = "groot-in-app-declined";  // "No, stay here", for this visit only
 const FLASH = "groot-flash";  // a message to show after the page reloads
 // The parts of the page drawn again after a change. The same list as refreshLists in home.js.
 export const REDRAWN = ["heads-up", "due-soon-list", "deadline-table", "grades", "week-line", "uts-tip", "export-nudge", "clock-line", "next-step", "export-help"];
 // The requests that change something, so they are saved straight after.
 // export is one too: it notes what the calendar app now has.
 const CHANGES = new Set([
-  "add", "done", "delete", "edit", "mark", "session", "reminders", "paste", "export", "restore", "sample", "removeexamples",
+  "add", "done", "delete", "edit", "mark", "session", "reminders", "paste", "export", "restore", "sample", "removeexamples", "merge",
 ]);
 const NOT_KEPT =
   "This browser is blocking Groot's storage (for example in a private window), " +
@@ -283,6 +285,11 @@ function setUpWebsiteButtons() {
     }
   });
 
+  document.getElementById("copy-move-button").addEventListener("click", () => copyDeadlines(message));
+  document.getElementById("paste-move-button").addEventListener("click", () => pasteDeadlines(message));
+  document.getElementById("move-add").addEventListener("click", () => addMoved(document.getElementById("move-text").value, message));
+  document.getElementById("install-copy").addEventListener("click", () => copyDeadlines(document.getElementById("install-message")));
+
   const sampleMessage = document.getElementById("sample-message");
   document.getElementById("sample-button").addEventListener("click", async () => {
     const result = run("sample");
@@ -349,15 +356,140 @@ function remindAboutBackups() {
   }
 }
 
-// Inside Instagram, Facebook, Messenger, LinkedIn, Snapchat, TikTok, WeChat, LINE or Telegram, a link opens in that
-// app's own browser, which keeps its own storage, so deadlines saved there may be missing next time.
-function suggestRealBrowser() {
-  const inApp = /FBAN|FBAV|FB_IAB|Instagram|LinkedInApp|Snapchat|TikTok|musical_ly|Bytedance|MicroMessenger|Line\/|Telegram/;
-  document.getElementById("inapp-tip").hidden = !inApp.test(navigator.userAgent);
+// A link tapped inside a social app opens in that app's own browser, which keeps its own storage, so
+// deadlines saved there may be missing next time. Each app's browser names itself in navigator.userAgent.
+// "; wv)" is Android's built-in browser view, used by most other Android apps. Some, like Discord or X on
+// an iPhone, use a Safari view that looks just like Safari, so they cannot be told apart.
+const IN_APP = [
+  [/Instagram/, "Instagram"], [/FBAN\/Messenger|MessengerForiOS|Orca-Android/, "Messenger"],
+  [/FBAN|FBAV|FB_IAB|FBIOS/, "Facebook"], [/MicroMessenger/, "WeChat"], [/Telegram/, "Telegram"],
+  [/Line\//, "LINE"], [/KAKAOTALK/i, "KakaoTalk"], [/Discord/, "Discord"], [/musical_ly|TikTok|Bytedance/, "TikTok"],
+  [/Snapchat/, "Snapchat"], [/LinkedInApp/, "LinkedIn"], [/Twitter/, "X"], [/Pinterest/, "Pinterest"],
+  [/Reddit/, "Reddit"], [/Barcelona/, "Threads"], [/WhatsApp/, "WhatsApp"], [/; wv\)/, "another app"],
+];
+
+export function inAppName(agent = navigator.userAgent) {
+  const found = IN_APP.find(([pattern]) => pattern.test(agent));
+  return found ? found[1] : "";
+}
+
+// Try to hand this page to the device's own browser. Android apps follow an "intent" link to the default
+// browser, LINE has its own switch, and on an iPhone "x-safari-https" asks for Safari. Some apps block all
+// of these, so if the page is still showing a moment later, say how to do it by hand.
+function openInBrowser() {
+  const page = `${location.host}${location.pathname}${location.search}`;
+  if (/Line\//.test(navigator.userAgent)) {
+    const url = new URL(location.href);
+    url.searchParams.set("openExternalBrowser", "1");
+    location.href = url.toString();
+  } else if (/Android/.test(navigator.userAgent)) {
+    location.href = `intent://${page}#Intent;scheme=https;action=android.intent.action.VIEW;end`;
+  } else {
+    location.href = `x-safari-https://${page}`;
+  }
+  setTimeout(() => {
+    if (document.visibilityState === "visible") {
+      document.getElementById("inapp-manual").hidden = false;
+    }
+  }, 1500);
+}
+
+// Ask, before Groot even loads, whether to move to the student's own browser
+function offerRealBrowser() {
+  const name = inAppName();
+  let declined = null;
+  try {
+    declined = session.getItem(IN_APP_DECLINED);
+  } catch {}
+  if (!name || declined) {
+    return;
+  }
+  document.getElementById("inapp-name").textContent = name;
+  const tip = document.getElementById("inapp-tip");
+  tip.hidden = false;
+  document.getElementById("inapp-yes").addEventListener("click", openInBrowser);
+  document.getElementById("inapp-no").addEventListener("click", () => {
+    tip.hidden = true;
+    try {
+      session.setItem(IN_APP_DECLINED, "yes");
+    } catch {}
+  });
+  document.getElementById("inapp-copy").addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(location.href);
+      document.getElementById("inapp-copy").textContent = "Link copied";
+    } catch {}
+  });
+}
+
+// Moving deadlines between Safari and the Home Screen icon, which keep separate storage on an iPhone:
+// copy them to the clipboard in one, paste them in the other. They only travel through this device.
+async function copyDeadlines(message) {
+  const result = run("backup");
+  if (result.status !== "success") {
+    show(message, result);
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(result.backup);
+    show(message, {status: "success", message: "Copied. Now open Groot from your Home Screen icon and press Paste my deadlines."});
+  } catch {
+    show(message, {status: "error", message: "This browser didn't allow copying. Use Download backup, then Restore a backup in the other one."});
+  }
+}
+
+async function pasteDeadlines(message) {
+  let text = "";
+  try {
+    text = await navigator.clipboard.readText();
+  } catch {}
+  if (!text) {
+    // Reading the clipboard was refused or isn't supported: paste into the box by hand instead
+    document.getElementById("move-box").hidden = false;
+    document.getElementById("move-box").scrollIntoView({block: "center"});
+    show(message, {status: "working", message: "Touch and hold in the box, choose Paste, then press Add these."});
+    return;
+  }
+  addMoved(text, message);
+}
+
+function addMoved(text, message) {
+  const result = run("merge", JSON.stringify({backup: text}));
+  if (result.status === "success") {
+    try {
+      session.setItem(FLASH, result.message);  // shown after the reload, like a restored backup
+      local.setItem(MOVE_SEEN, "yes");
+    } catch {}
+    location.reload();
+  } else {
+    show(message, result);
+  }
+}
+
+// In a Home Screen icon that has no deadlines yet, offer to paste them from Safari
+function suggestMove() {
+  const installed = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
+  let count = 0;
+  let seen = null;
+  try {
+    count = JSON.parse(local.getItem(KEYS.deadlines) || "[]").length;
+    seen = local.getItem(MOVE_SEEN);
+  } catch {}
+  const tip = document.getElementById("move-tip");
+  tip.hidden = !installed || count > 0 || seen === "yes";
+  const message = document.getElementById("move-tip-message");
+  document.getElementById("move-tip-paste").addEventListener("click", () => pasteDeadlines(message));
+  document.getElementById("move-tip-no").addEventListener("click", () => {
+    tip.hidden = true;
+    try {
+      local.setItem(MOVE_SEEN, "yes");
+    } catch {}
+  });
 }
 
 try {
   timing.pageStart = performance.now();
+  offerRealBrowser();  // first, so nobody waits for Groot to load in the wrong browser
   showSavedWhileLoading();
   await start();
   timing.drawStart = performance.now();
@@ -369,7 +501,7 @@ try {
   groot.hidden = false;
   document.getElementById("loading").remove();
   suggestHomeScreen();
-  suggestRealBrowser();
+  suggestMove();
   remindAboutBackups();
   showTiming();
 } catch (error) {
