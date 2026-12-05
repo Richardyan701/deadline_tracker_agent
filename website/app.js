@@ -17,7 +17,7 @@ const LAST_BACKUP = "groot-last-backup";
 const INSTALL_SEEN = "groot-install-tip-seen";
 const FLASH = "groot-flash";  // a message to show after the page reloads
 // The parts of the page drawn again after a change. The same list as refreshLists in home.js.
-export const REDRAWN = ["heads-up", "due-soon-list", "deadline-table", "grades", "week-line", "uts-tip", "export-nudge", "clock-line"];
+export const REDRAWN = ["heads-up", "due-soon-list", "deadline-table", "grades", "week-line", "uts-tip", "export-nudge", "clock-line", "next-step", "export-help"];
 // The requests that change something, so they are saved straight after.
 // export is one too: it notes what the calendar app now has.
 const CHANGES = new Set([
@@ -55,18 +55,34 @@ function deviceTimeZone() {
   }
 }
 
-async function start() {
-  pyodide = await loadPyodide();
-  await pyodide.loadPackage("tzdata");  // the world's time zones, for every university's clock
+// How long each part of starting took, in milliseconds, shown with ?timing at the end of the address
+const timing = {};
+
+// Groot's own Python files, all fetched at once while Pyodide starts (one after another took longer)
+async function fetchGrootFiles() {
   const files = await (await fetch("py-files.json")).json();
-  for (const path of files) {
+  return Promise.all(files.map(async (path) => {
     const response = await fetch(`py/${path}`);
     if (!response.ok) {
       throw new Error(`could not load ${path}`);
     }
+    return [path, await response.text()];
+  }));
+}
+
+async function start() {
+  const begun = performance.now();
+  const grootFiles = fetchGrootFiles();
+  grootFiles.catch(() => {});  // awaited below; this only stops an early failure being reported twice
+  pyodide = await loadPyodide();
+  timing.pyodide = performance.now() - begun;
+  // the world's time zones, for every university's clock, fetched alongside Groot's files
+  const [files] = await Promise.all([grootFiles, pyodide.loadPackage("tzdata")]);
+  timing.files = performance.now() - begun - timing.pyodide;
+  for (const [path, text] of files) {
     const full = `${CODE}/${path}`;
     pyodide.FS.mkdirTree(full.slice(0, full.lastIndexOf("/")));
-    pyodide.FS.writeFile(full, await response.text());
+    pyodide.FS.writeFile(full, text);
   }
   // Groot reads the laptop's .env file with python-dotenv. The website has no .env file, so this stands in for it.
   pyodide.FS.writeFile(`${CODE}/dotenv.py`, "def dotenv_values(*args, **kwargs):\n    return {}\n");
@@ -84,7 +100,59 @@ os.environ["DEADLINES_FILE"] = ${JSON.stringify(FILES.deadlines)}
 os.environ["DEADLINES_ICS_FILE"] = ${JSON.stringify(`${DATA}/deadlines.ics`)}
 os.environ["GROOT_TIME_ZONE"] = ${JSON.stringify(deviceTimeZone())}
 `);
+  const pythonStart = performance.now();
   browser = pyodide.pyimport("web.browser");
+  timing.python = performance.now() - pythonStart;
+}
+
+// While Groot loads, show what is due next from this browser's saved deadlines, so there is something to
+// read straight away. It is only a preview, as typed: the real page replaces it.
+function showSavedWhileLoading() {
+  let saved = [];
+  try {
+    saved = JSON.parse((local && local.getItem(KEYS.deadlines)) || "[]");
+  } catch {
+    return;
+  }
+  const now = new Date();
+  const next = (Array.isArray(saved) ? saved : [])
+    .filter((d) => d && !d.done && typeof d.due_date === "string" && typeof d.title === "string")
+    .map((d) => ({title: d.title, when: new Date(d.due_date.length === 10 ? `${d.due_date}T23:59` : d.due_date.replace(" ", "T"))}))
+    .filter((d) => !Number.isNaN(d.when.getTime()) && d.when >= now)
+    .sort((a, b) => a.when - b.when)
+    .slice(0, 5);
+  if (!next.length) {
+    return;
+  }
+  const box = document.getElementById("loading");
+  const heading = document.createElement("h2");
+  heading.textContent = "Coming up";
+  const list = document.createElement("ul");
+  list.className = "coming-up";
+  for (const d of next) {
+    const item = document.createElement("li");
+    const when = d.when.toLocaleString("en-AU", {weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit"});
+    item.textContent = `${d.title}: ${when}`;
+    list.append(item);
+  }
+  box.append(heading, list);
+}
+
+// With ?timing in the address, say how long each part of starting took, to find what makes it slow
+function showTiming() {
+  timing.draw = performance.now() - timing.drawStart;
+  const seconds = (ms) => (ms / 1000).toFixed(1);
+  const total = performance.now() - timing.pageStart;
+  const text =
+    `Groot started in ${seconds(total)} s: Pyodide ${seconds(timing.pyodide)} s, ` +
+    `Groot's files and time zones ${seconds(timing.files)} s, Python ${seconds(timing.python)} s, page ${seconds(timing.draw)} s.`;
+  console.info(text);
+  if (new URLSearchParams(location.search).has("timing")) {
+    const line = document.createElement("p");
+    line.className = "hint";
+    line.textContent = text;
+    document.querySelector(".site-footer").append(line);
+  }
 }
 
 // Copy the deadlines file and the chosen session into this browser's storage. False if it is blocked.
@@ -281,15 +349,18 @@ function remindAboutBackups() {
   }
 }
 
-// Inside Instagram, Facebook, Messenger, LinkedIn, Snapchat, TikTok, WeChat or LINE, a link opens in that
+// Inside Instagram, Facebook, Messenger, LinkedIn, Snapchat, TikTok, WeChat, LINE or Telegram, a link opens in that
 // app's own browser, which keeps its own storage, so deadlines saved there may be missing next time.
 function suggestRealBrowser() {
-  const inApp = /FBAN|FBAV|FB_IAB|Instagram|LinkedInApp|Snapchat|TikTok|musical_ly|Bytedance|MicroMessenger|Line\//;
+  const inApp = /FBAN|FBAV|FB_IAB|Instagram|LinkedInApp|Snapchat|TikTok|musical_ly|Bytedance|MicroMessenger|Line\/|Telegram/;
   document.getElementById("inapp-tip").hidden = !inApp.test(navigator.userAgent);
 }
 
 try {
+  timing.pageStart = performance.now();
+  showSavedWhileLoading();
   await start();
+  timing.drawStart = performance.now();
   const groot = document.getElementById("groot");
   groot.hidden = true;  // until its buttons work: a click before home.js has loaded would do nothing
   groot.innerHTML = browser.home_html();
@@ -300,6 +371,7 @@ try {
   suggestHomeScreen();
   suggestRealBrowser();
   remindAboutBackups();
+  showTiming();
 } catch (error) {
   console.error(error);
   const loading = document.getElementById("loading");
