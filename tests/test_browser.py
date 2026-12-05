@@ -66,7 +66,8 @@ def test_the_website_page_has_no_links_to_pages_it_does_not_have():
     page = browser.home_html()
     assert "Import from outlines" not in page and "Chat with Groot" not in page
     for link in re.findall(r'href="([^"]*)"', page):
-        assert link.startswith("https://"), link
+        # or a jump to a part of this same page, like the next-step line's button
+        assert link.startswith("https://") or (link.startswith("#") and f'id="{link[1:]}"' in page), link
 
 
 def test_the_empty_list_suggests_the_examples_on_the_website_and_the_import_on_the_laptop():

@@ -244,9 +244,9 @@ def test_titles_and_subjects_are_escaped(client, deadlines_file):
     assert not [name for _, attrs in found for name in attrs if name.startswith("on")]
     # The text is shown as it is: in both lists, on all three buttons (data-title and the hidden label),
     # and in the Grades section (the mark form's option value and label; the subject's summary is
-    # only a hint until a weight or mark is entered)
+    # only a hint until a weight or mark is entered), and once in Get reminders' Google Calendar list
     escaped_title = "&lt;script&gt;alert(&quot;title&quot;)&lt;/script&gt;&lt;img src=x onerror=alert(1)&gt; &quot; onmouseover=&quot;alert(2)"
-    assert page.count(escaped_title) == 10
+    assert page.count(escaped_title) == 11
     # both lists, the Edit button's data-subject, and the subject's heading in the Grades section
     assert page.count("&lt;/td&gt;&lt;script&gt;alert(&#x27;subject&#x27;)&lt;/script&gt;") == 4
     # Each button gives the JavaScript back the exact title, and has no extra attributes
@@ -600,7 +600,8 @@ def test_a_university_not_listed_is_saved_with_its_city(client):
 
 def test_home_page_asks_for_a_session_when_none_is_chosen(client):
     page = client.get("/groot").text
-    assert '<p id="week-line" class="week-line">Choose your university below' in page
+    assert '<p id="week-line" class="week-line" hidden></p>' in page  # the next-step line asks instead
+    assert '<strong>Step 1 of 3:</strong> Choose your university' in page
     assert '<select id="home-session"' in page
     # Every university, then "My university is not listed", whose fields stay hidden until it is picked
     picker = page[page.index('<select id="home-session"'):page.index("</select>", page.index('<select id="home-session"'))]

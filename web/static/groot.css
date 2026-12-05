@@ -669,7 +669,20 @@ input[type="checkbox"] {
   font-weight: 600;
 }
 
-/* A first visit's three steps (get_started in pages.py) */
+/* The next-step line at the top (next_step in pages.py) */
+.next-step {
+  margin: 0.75rem 0;
+  padding: 0.6rem 0.8rem;
+  border-left: 4px solid var(--green);
+  border-radius: 4px;
+  background: #e5f4e4;
+}
+
+.next-step .button {
+  margin-left: 0.5rem;
+}
+
+/* A first visit's three steps (no longer drawn; kept for old saved pages) */
 .get-started .steps {
   margin: 0.5rem 0 0;
   padding-left: 1.5rem;

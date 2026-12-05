@@ -29,18 +29,29 @@ def order(html: str, *markers: str) -> list[int]:
     return [html.index(marker) for marker in markers]
 
 
-def test_a_first_visit_starts_with_three_steps_then_the_university_then_the_add_form():
+def test_a_first_visit_starts_with_the_university_then_the_add_form():
     html = pages.home_body(NO_REMINDERS, [], NOW, [], website=True)
-    assert '<h2 id="start-heading">Get started in 3 steps</h2>' in html
-    places = order(html, 'id="start-heading"', 'id="university-heading"', 'id="add-heading"', 'id="due-soon-heading"')
+    places = order(html, 'id="university-heading"', 'id="add-heading"', 'id="due-soon-heading"', 'id="reminders-heading"')
     assert places == sorted(places)
-    assert "Try a sample semester</strong> to fill Groot with made-up deadlines." in html  # the website's hint
+    assert "start-heading" not in html  # the old three-step box, replaced by the next-step line
 
 
-def test_the_laptop_first_visit_points_to_the_outline_import_instead():
-    html = pages.home_body(NO_REMINDERS, [], NOW, [])
-    assert 'Or <a href="/groot/import">import your subject outlines</a>, and Groot finds them for you.' in html
-    assert "sample-button" not in html
+def test_the_next_step_line_walks_a_new_student_through_three_steps():
+    assert "<strong>Step 1 of 3:</strong> Choose your university" in pages.next_step([])
+    assert 'href="#university-heading"' in pages.next_step([])
+    tools.choose_session("AUT2027")
+    assert "<strong>Step 2 of 3:</strong> Add your first deadline" in pages.next_step([])
+    tools.add_deadline("Essay", "next friday 5pm")
+    deadlines = tools.list_deadlines()["deadlines"]
+    assert "<strong>Step 3 of 3:</strong> Put your deadlines in your calendar" in pages.next_step(deadlines)
+    assert 'href="#reminders-heading"' in pages.next_step(deadlines)
+    tools.export_calendar()
+    assert pages.next_step(deadlines) == '<p id="next-step" class="next-step" hidden></p>'
+
+
+def test_without_a_university_the_next_step_goes_straight_to_the_calendar_once_there_are_deadlines():
+    tools.add_deadline("Essay", "next friday 5pm")
+    assert "Step 3 of 3" in pages.next_step(tools.list_deadlines()["deadlines"])
 
 
 def test_once_there_are_deadlines_what_is_due_comes_first_and_the_steps_go():
@@ -48,7 +59,7 @@ def test_once_there_are_deadlines_what_is_due_comes_first_and_the_steps_go():
     deadlines = tools.list_deadlines()["deadlines"]
     html = pages.home_body(tools.get_reminders(), deadlines, NOW, tools._all_grade_reports(), website=True)
     assert "start-heading" not in html
-    places = order(html, 'id="due-soon-heading"', 'id="all-heading"', 'id="add-heading"', 'id="university-heading"')
+    places = order(html, 'id="due-soon-heading"', 'id="all-heading"', 'id="reminders-heading"', 'id="add-heading"', 'id="university-heading"')
     assert places == sorted(places)
 
 
@@ -104,3 +115,41 @@ def test_the_export_button_is_quiet_until_there_is_something_to_export():
     tools.add_deadline("Essay", "next friday 5pm")
     html = pages.home_body(tools.get_reminders(), tools.list_deadlines()["deadlines"], NOW, [])
     assert '<button type="button" id="export-button">Export to calendar</button>' in html
+
+
+def test_the_reminder_times_sit_with_the_export_button_below_the_lists():
+    # On 1 Dec 2026 they were at the top, so after adding a deadline the student had to scroll back up
+    html = pages.home_body(NO_REMINDERS, [], NOW, [], website=True)
+    header = html[:html.index("</header>")]
+    assert 'id="export-button"' not in header and 'id="reminder-picker"' not in header
+    section = html[html.index('id="reminders-heading"'):]
+    assert section.index('id="reminder-picker"') < section.index('id="export-button"') < section.index('id="export-help"')
+
+
+def test_each_deadline_to_come_gets_a_google_calendar_link():
+    from urllib.parse import parse_qs, urlparse
+    tools.add_deadline("Essay", "next friday 5pm", "Writing")
+    deadline = tools.list_deadlines()["deadlines"][0]
+    link = pages.google_link(deadline)
+    query = parse_qs(urlparse(link).query)
+    assert link.startswith("https://calendar.google.com/calendar/render?")
+    assert query["action"] == ["TEMPLATE"] and query["text"] == ["Essay"]
+    assert query["dates"] == ["20261211T060000Z/20261211T063000Z"]  # 5 PM Sydney summer time, 30 minutes long
+    assert query["details"] == ["Due Friday 11 Dec 2026, 5:00 PM, Writing. From Agent Groot."]
+    help_html = pages.export_help(tools.list_deadlines()["deadlines"], NOW)
+    assert 'target="_blank" rel="noopener noreferrer">Add to Google Calendar</a>' in help_html
+    assert "Opened Groot inside Telegram, Instagram or another app?" in help_html
+
+
+def test_the_website_fetches_its_files_at_once_shows_saved_deadlines_while_loading_and_can_time_itself():
+    code = (ROOT / "website" / "app.js").read_text(encoding="utf-8")
+    assert "return Promise.all(files.map(async (path) => {" in code
+    assert "const [files] = await Promise.all([grootFiles, pyodide.loadPackage(\"tzdata\")]);" in code
+    assert order(code, "showSavedWhileLoading();", "await start();") == sorted(order(code, "showSavedWhileLoading();", "await start();"))
+    assert 'new URLSearchParams(location.search).has("timing")' in code
+    assert "|Telegram/;" in code
+
+
+def test_the_iphone_tip_says_to_add_groot_to_the_home_screen_before_adding_deadlines():
+    page = (ROOT / "website" / "index.html").read_text(encoding="utf-8")
+    assert "Add Groot to your Home Screen <strong>before</strong> adding deadlines" in page

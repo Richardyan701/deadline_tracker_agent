@@ -6,8 +6,9 @@ from a deadline goes through escape(), which turns < > & " ' into HTML codes.
 The browser then shows that text as it is and never runs it as code.
 """
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from html import escape
+from urllib.parse import quote, urlencode
 
 from deadline_agent import calendars, model_choice, region, tools
 
@@ -248,27 +249,99 @@ SAMPLE_ACTIONS = """<div class="actions">
 <button type="button" id="sample-button" class="secondary">Try a sample semester</button>
 <button type="button" id="remove-examples-button" class="secondary">Remove examples</button>
 </div>
-<p class="hint">"Try a sample semester" fills your next semester with made-up assignments, like an essay due "sunday week 9 11:59pm", so you can see how everything works.</p>
+<p class="hint">Just looking? "Try a sample semester" fills your next semester with made-up deadlines.</p>
 <p id="sample-message" class="message" role="status"></p>"""
 
 
-def get_started(website: bool) -> str:
-    """Three steps for a first visit, while there are no deadlines yet: what Groot does and where to begin."""
-    outlines = "" if website else ' Or <a href="/groot/import">import your subject outlines</a>, and Groot finds them for you.'
-    sample = (
-        '<p class="hint">Just looking? Choose any university below, then press <strong>Try a sample semester</strong> '
-        "to fill Groot with made-up deadlines.</p>\n"
-        if website
-        else ""
+def next_step(deadlines: list[dict]) -> str:
+    """One line at the top saying what to do next, with a button that jumps there.
+
+    Choose your university, add a deadline, then put them in your calendar.
+    The university is optional, so once there are deadlines it goes straight
+    to the calendar step. When all is done the line is hidden. It always has
+    the id next-step, so the page scripts can draw it again after a change.
+    """
+    if not deadlines and tools._chosen_session() is None:
+        step, text, target, label = 1, "Choose your university, so week numbers become real dates.", "university-heading", "Choose"
+    elif not deadlines:
+        step, text, target, label = 2, "Add your first deadline: an assignment, quiz, test or exam.", "add-heading", "Add one"
+    elif tools.calendar_state() == "never":
+        step, text, target, label = 3, "Put your deadlines in your calendar, so it reminds you.", "reminders-heading", "Get reminders"
+    else:
+        return '<p id="next-step" class="next-step" hidden></p>'
+    return (
+        f'<p id="next-step" class="next-step"><strong>Step {step} of 3:</strong> {escape(text)} '
+        f'<a class="button" href="#{target}">{label}</a></p>'
     )
-    return f"""<section class="get-started" aria-labelledby="start-heading">
-<h2 id="start-heading">Get started in 3 steps</h2>
-<ol class="steps">
-<li><strong>Choose your university.</strong> Groot then knows your weeks, breaks and clock, so "friday week 7" becomes a real date.</li>
-<li><strong>Add your deadlines:</strong> assignments, quizzes, tests and exams. Type each one as your outline says it, like "Essay" due "friday week 9 11:59pm".{outlines}</li>
-<li><strong>Get reminders.</strong> Press <strong>Export to calendar</strong> to add them to Google Calendar, Outlook or your phone, with the reminder times you choose.</li>
-</ol>
-{sample}</section>"""
+
+
+# Google Calendar's own "add an event" page, filled in from a link. Its phone app cannot open a calendar file.
+GOOGLE_ADD = "https://calendar.google.com/calendar/render"
+
+
+def google_link(deadline: dict) -> str:
+    """A link that opens Google Calendar with this deadline filled in, ready to Save."""
+    due = tools._parse_due_date(deadline["due_date"])
+    start = tools._utc(due)
+    end = start + timedelta(minutes=30)
+    details = f"Due {tools._friendly(due)}" + (f", {deadline['subject']}" if deadline["subject"] else "") + ". From Agent Groot."
+    stamp = "%Y%m%dT%H%M%SZ"
+    query = urlencode(
+        {"action": "TEMPLATE", "text": deadline["title"], "dates": f"{start:{stamp}}/{end:{stamp}}", "details": details},
+        quote_via=quote,
+    )
+    return f"{GOOGLE_ADD}?{query}"
+
+
+def export_help(deadlines: list[dict], now: datetime) -> str:
+    """Help for getting the calendar file into a phone, and Google Calendar links for each deadline to come.
+
+    It always has the id export-help, so the page scripts can draw it again
+    after a change.
+    """
+    coming = sorted(
+        (d for d in deadlines if not d["done"] and tools._parse_due_date(d["due_date"]) >= now),
+        key=lambda d: tools._parse_due_date(d["due_date"]),
+    )[:20]
+    if coming:
+        links = "".join(
+            f'<li><span class="title">{escape(d["title"])}</span> <span class="due">{escape(tools._friendly(tools._parse_due_date(d["due_date"])))}</span> '
+            f'<a href="{escape(google_link(d))}" target="_blank" rel="noopener noreferrer">Add to Google Calendar</a></li>'
+            for d in coming
+        )
+        google = (
+            "<p>Or add them to Google Calendar one at a time. Each link opens Google Calendar with the deadline "
+            "filled in: press Save. Google then uses its own usual reminders.</p>"
+            f'<ul class="google-links">{links}</ul>'
+        )
+    else:
+        google = "<p>Add a deadline first, then its Google Calendar link shows here.</p>"
+    return f"""<details id="export-help" class="more"><summary>On a phone, or using Google Calendar?</summary>
+<ul>
+<li><strong>iPhone:</strong> after Export, open the file (in Safari, tap <strong>aA</strong> or the downloads arrow, then Downloads), then tap <strong>Add All</strong>. Your Google or Outlook calendar can be picked on that screen.</li>
+<li><strong>Android:</strong> open the file from the Files app, in Downloads, and pick your calendar app.</li>
+<li><strong>Opened Groot inside Telegram, Instagram or another app?</strong> Downloads often don't work there. Open Groot in Safari or Chrome first.</li>
+<li><strong>Google Calendar:</strong> its phone app can't open the file, but on a computer you can import it (Settings, Import &amp; export).</li>
+</ul>
+{google}
+</details>"""
+
+
+def reminders_section(deadlines: list[dict], now: datetime) -> str:
+    """Get reminders: the reminder times, the Export button and help, together below the lists.
+
+    They used to sit at the top, so after adding a deadline a student had to
+    scroll back up to export it (the phone test of 1 Dec 2026).
+    """
+    style = "" if deadlines else ' class="secondary"'  # a quiet button while there is nothing to export
+    return f"""<section aria-labelledby="reminders-heading">
+<h2 id="reminders-heading">Get reminders</h2>
+<p class="hint">Your calendar app reminds you before each deadline, even when Groot is closed.</p>
+{reminder_picker()}
+<div class="actions"><button type="button" id="export-button"{style}>Export to calendar</button></div>
+{export_nudge()}
+{export_help(deadlines, now)}
+</section>"""
 
 
 def home_body(
@@ -280,27 +353,23 @@ def home_body(
     everything runs in the student's own browser: no outline import or chat
     yet, a note that the deadlines stay in this browser, and backup buttons.
     """
-    # With nothing to export yet, the export button is a quiet one, so a new student looks at the steps first
-    export = '<button type="button" id="export-button"' + ("" if deadlines else ' class="secondary"') + ">Export to calendar</button>"
     if website:
-        actions = export
+        actions = ""
         note = WEBSITE_NOTE
     else:
         actions = (
-            f"{export}\n"
+            '<div class="actions">\n'
             '<a class="button" href="/groot/import">Import from outlines</a>\n'
-            f'<a class="button" href="{CHAT_PATH}">Chat with Groot</a>'
+            f'<a class="button" href="{CHAT_PATH}">Chat with Groot</a>\n'
+            "</div>"
         )
         note = home_privacy_note()
     return f"""<header class="top">
 <h1>Agent Groot</h1>
 <p class="tagline">Every assignment, quiz and exam in one place, with reminders in your own calendar.</p>
+{next_step(deadlines)}
 {week_line(now)}
-<div class="actions">
 {actions}
-</div>
-{export_nudge()}
-{reminder_picker()}
 <div class="privacy-note">
 <p>{escape(privacy_summary(website), quote=False)}</p>
 <details class="more"><summary>Privacy details</summary>
@@ -324,8 +393,9 @@ def home_body(
 def main_sections(reminders: dict, deadlines: list[dict], now: datetime, website: bool) -> str:
     """The lists, the add form and the university picker, in the order that suits the student.
 
-    A first visit (no deadlines yet) starts with the three steps, then the
-    university and the add form. After that, what is due comes first. The
+    A first visit (no deadlines yet) starts with the university and the add
+    form, guided by the next-step line at the top. After that, what is due
+    comes first, with Get reminders right under it. The
     Grades section is only shown where its Australian bands apply, so home.js
     copies its hidden state across when it draws the page again.
     """
@@ -350,9 +420,10 @@ def main_sections(reminders: dict, deadlines: list[dict], now: datetime, website
 {add_form()}
 {PASTE_BOX}
 </section>"""
+    reminders_part = reminders_section(deadlines, now)
     if not deadlines:
-        return "\n".join([get_started(website), university, add, lists])
-    return "\n".join([lists, add, university])
+        return "\n".join([university, add, lists, reminders_part])
+    return "\n".join([lists, reminders_part, add, university])
 
 
 def export_nudge() -> str:
@@ -407,9 +478,8 @@ def week_line(now: datetime) -> str:
     the session changes.
     """
     session = tools._chosen_session()
-    if session is None:
-        text = 'Choose your university below to use week numbers, like "friday week 7".'
-        return f'<p id="week-line" class="week-line">{escape(text)}</p>'
+    if session is None:  # the next-step line asks for the university instead
+        return '<p id="week-line" class="week-line" hidden></p>'
     info = calendars.session_info(session)
     name = f"{calendars.university_name(session)} {info['name']}"
     where = calendars.where_is(session, now.date())

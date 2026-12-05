@@ -17,7 +17,7 @@ async function refreshLists() {
     throw new Error(`the home page answered ${response.status}`);  // shown as "Groot did not answer"
   }
   const fresh = new DOMParser().parseFromString(await response.text(), "text/html");
-  for (const id of ["heads-up", "due-soon-list", "deadline-table", "grades", "week-line", "uts-tip", "export-nudge", "clock-line"]) {
+  for (const id of ["heads-up", "due-soon-list", "deadline-table", "grades", "week-line", "uts-tip", "export-nudge", "clock-line", "next-step", "export-help"]) {
     document.getElementById(id).replaceWith(fresh.getElementById(id));
   }
   afterRedraw(fresh);
@@ -291,7 +291,9 @@ exportButton.addEventListener("click", async () => {
       download(await response.blob(), "deadlines.ics");
       show(topMessage, {
         status: "success",
-        message: "Downloaded deadlines.ics. Open it to add your unfinished deadlines to Google Calendar, Outlook or your phone.",
+        message:
+          "Downloaded deadlines.ics. Open it to add your unfinished deadlines to your calendar. " +
+          "Can't find it? See \"On a phone, or using Google Calendar?\" just below.",
       });
       await refreshLists();  // the "export again" note goes away
     } else {
