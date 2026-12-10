@@ -101,24 +101,29 @@ final class GrootTests: XCTestCase {
         shot("move-3-copied")
         tree("safari", safari)
 
-        // Share, then Add to Home Screen. Newer versions of Safari keep Share in a More menu.
-        let share = safari.buttons["ShareButton"].exists ? safari.buttons["ShareButton"] : safari.buttons["Share"].firstMatch
-        if !share.exists {
-            for name in ["MoreMenuButton", "More", "Page Menu"] where safari.buttons[name].exists { safari.buttons[name].firstMatch.tap(); break }
-            sleep(2); shot("move-4-more"); tree("more", safari)
+        // Share, then Add to Home Screen. This Safari shrinks its bar on scrolling, and keeps Share behind its "..." button.
+        safari.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.968)).tap()
+        sleep(2); shot("move-4-bar"); tree("bar", safari)
+        let more = safari.buttons.matching(NSPredicate(format: "identifier IN {'MoreMenuButton', 'PageMenuButton', 'TabOverflowButton'} OR label IN {'More', 'Page Menu', 'Page menu'}")).firstMatch
+        if more.exists && more.isHittable { more.tap() } else { safari.coordinate(withNormalizedOffset: CGVector(dx: 0.868, dy: 0.939)).tap() }
+        sleep(2); shot("move-5-more"); tree("more", safari)
+        let share = safari.buttons.matching(NSPredicate(format: "identifier == 'ShareButton' OR label BEGINSWITH 'Share'")).firstMatch
+        if share.waitForExistence(timeout: 5) { share.tap() } else { say("move: no Share button") }
+        sleep(4); shot("move-5-share"); tree("share", safari)
+        // Not the page's own words "Add to Home Screen", which are plain text
+        func row(_ name: String) -> XCUIElement {
+            let wanted = NSPredicate(format: "label == %@ AND (elementType == %d OR elementType == %d)", name,
+                                     XCUIElement.ElementType.cell.rawValue, XCUIElement.ElementType.button.rawValue)
+            return safari.descendants(matching: .any).matching(wanted).firstMatch
         }
-        let shareNow = safari.buttons["ShareButton"].exists ? safari.buttons["ShareButton"] : safari.buttons["Share"].firstMatch
-        if shareNow.waitForExistence(timeout: 5) { shareNow.tap() }
-        sleep(3); shot("move-5-share")
-        let toHome = containing(safari, "Add to Home Screen")
-        for _ in 0..<5 where !(toHome.exists && toHome.isHittable) { safari.swipeUp() }
-        tree("share", safari)
-        guard toHome.exists else { return say("move: could not find Add to Home Screen") }
-        toHome.tap()
-        let confirm = safari.navigationBars.buttons["Add"].exists ? safari.navigationBars.buttons["Add"] : safari.buttons["Add"].firstMatch
-        _ = confirm.waitForExistence(timeout: 10)
-        shot("move-6-add"); tree("add", safari)
-        confirm.tap()
+        for name in ["View More", "More"] where !row("Add to Home Screen").exists && row(name).exists { row(name).tap(); sleep(2) }
+        for _ in 0..<5 where !(row("Add to Home Screen").exists && row("Add to Home Screen").isHittable) { safari.swipeUp() }
+        shot("move-5-sheet"); tree("sheet", safari)
+        guard row("Add to Home Screen").exists else { return say("move: could not find Add to Home Screen") }
+        row("Add to Home Screen").tap()
+        sleep(4); shot("move-6-add"); tree("add", safari)
+        guard row("Add").waitForExistence(timeout: 8) else { return say("move: no Add button") }
+        row("Add").tap()
         sleep(3)
         let icon = springboard.icons["Groot"].firstMatch
         say("move: icon on the Home Screen: \(icon.waitForExistence(timeout: 10))")
