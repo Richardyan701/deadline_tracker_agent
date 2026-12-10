@@ -38,7 +38,7 @@ jobs:
           git apply iphone-test/new.patch
           python3 website/build.py "$RUNNER_TEMP/site"
           (cd "$RUNNER_TEMP/site" && nohup python3 -m http.server 8080 --bind 127.0.0.1 >/dev/null 2>&1 &)
-          sleep 2 && curl -sf http://localhost:8080/ | grep -c 'install-move'
+          curl -sf --retry 40 --retry-connrefused --retry-delay 1 http://localhost:8080/ | grep 'install-move'
       - name: Tap through Groot
         run: |
           set -o pipefail
