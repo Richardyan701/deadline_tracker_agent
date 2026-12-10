@@ -1,0 +1,51 @@
+# Opens Groot's live website in a real iPhone Simulator on one of GitHub's free Macs, and taps through it.
+name: iPhone
+on:
+  push:
+    branches: [test/iphone-simulator]
+permissions:
+  contents: read
+jobs:
+  iphone:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pick the newest iPhone
+        run: |
+          xcodebuild -version
+          python3 - <<'PY' >> "$GITHUB_ENV"
+          import json, re, subprocess, sys
+          data = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"]))["devices"]
+          found = []
+          for runtime, devices in data.items():
+              m = re.search(r"iOS-(\d+)-(\d+)", runtime)
+              if m:
+                  for d in devices:
+                      if d["name"].startswith("iPhone"):
+                          found.append(((int(m[1]), int(m[2])), "Pro Max" in d["name"], d["name"], d["udid"]))
+          version, _, name, udid = max(found)
+          print(f"using {name}, iOS {version[0]}.{version[1]}", file=sys.stderr)
+          print(f"UDID={udid}")
+          PY
+      - run: brew install --quiet xcodegen && cd iphone-test && xcodegen generate
+      - name: Start it on Singapore time
+        run: |
+          sudo systemsetup -settimezone Asia/Singapore || true
+          xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b
+      - name: Tap through Groot
+        run: |
+          set -o pipefail
+          cd iphone-test
+          xcodebuild test -project GrootPhone.xcodeproj -scheme GrootPhone -destination "id=$UDID" \
+            -resultBundlePath ../result.xcresult CODE_SIGNING_ALLOWED=NO 2>&1 | tee ../log.txt | grep -E 'RESULT|error:|Test Case|\*\* ' 
+      - name: Collect the screenshots
+        if: always()
+        run: xcrun xcresulttool export attachments --path result.xcresult --output-path shots || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iphone
+          path: |
+            shots
+            log.txt

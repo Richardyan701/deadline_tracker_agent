@@ -1,0 +1,18 @@
+name: GrootPhone
+options: {bundleIdPrefix: local.groot, deploymentTarget: {iOS: "17.0"}}
+targets:
+  StandIn:
+    type: application
+    platform: iOS
+    sources: [App]
+    settings: {GENERATE_INFOPLIST_FILE: YES, INFOPLIST_KEY_UILaunchScreen_Generation: YES, SWIFT_VERSION: "5.0"}
+  UITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies: [{target: StandIn}]
+    settings: {GENERATE_INFOPLIST_FILE: YES, SWIFT_VERSION: "5.0"}
+schemes:
+  GrootPhone:
+    build: {targets: {StandIn: all, UITests: [test]}}
+    test: {targets: [UITests]}
