@@ -20,7 +20,8 @@ Groot is one web app that runs on your own computer. It has three pages, and all
 - **Add a deadline** takes a title, a due date in plain words like "next friday 5pm" and an optional subject. It follows the same rules as the chat, see [Date phrases it understands](#date-phrases-it-understands), and shows the same message, good or bad. The **Your university** picker sets your university and session, so you can type dates like "friday week 7", see [Week numbers](#week-numbers).
 - **UTS tip.** While a UTS session is chosen, a short tip under the due date box says that most Canvas assignments can get an instant 3-day extension with no documents, requested in Canvas (Assignment Extensions) in the 14 days before the due date, and not for quizzes, exams or in-class tasks. It links to [UTS's short extensions page](https://www.uts.edu.au/current-students/managing-your-course/classes-and-assessment/special-circumstances/short-extensions), which has the full rules. The wording was checked against that page on 24 Nov 2026. Groot never moves a due date by itself, because nothing changes until you request the extension. If you get one, edit the date.
 - **Add many at once**, under the add form, takes a pasted list with one deadline per line, see [Adding many at once](#adding-many-at-once).
-- **Export to calendar** downloads `deadlines.ics`, see [Export to your calendar](#export-to-your-calendar). Under it, **Calendar reminders** picks when your calendar app reminds you, and a note says when your deadlines have changed since your last export.
+- **The next step.** Until you have exported once, a line at the top says what to do next, with a button that jumps there: choose your university, add a deadline, then get reminders.
+- **Get reminders**, under the lists, has everything for your calendar. **Calendar reminders** picks when your calendar app reminds you, **Export to calendar** downloads `deadlines.ics` (see [Export to your calendar](#export-to-your-calendar)), and a note says when your deadlines have changed since your last export. **On a phone, or using Google Calendar?** has steps for each phone, and an **Add to Google Calendar** link for each of your next 20 deadlines. Those links use Google's own usual reminders, not the times you picked.
 - **The privacy note** is one short line. **Privacy details** opens the full note.
 - **Import from outlines** and **Chat with Groot** open the other two pages.
 
@@ -224,6 +225,9 @@ A deadline can also have `"weight_percent"` and `"mark_percent"`, each a number 
 - **Nothing is sent anywhere.** Your deadlines and your chosen session are saved in that browser's own storage (`localStorage`), so no one else can see them, and they do not follow you to another browser or device. The page's security rules only let it load scripts from itself and Pyodide's address.
 - **Backups.** Download backup saves a `groot-backup-YYYY-MM-DD.json` file. Restore a backup replaces the deadlines in that browser, and it also accepts the laptop version's `deadlines.json`, so you can move your deadlines to the website. A file that is not a Groot backup is refused and nothing changes. Once you have deadlines, the page reminds you to back up, and again when your last backup is 7 or more days old.
 - **iPhones and iPads.** Safari can erase a website's saved data if you use Safari for 7 days without visiting it. A website added to the Home Screen is counted separately, so the page suggests Share, then Add to Home Screen, until you tap OK. The page also asks the browser to keep its data, though some browsers always say no.
+- **Safari and the Home Screen icon keep separate copies** of your deadlines, so add the icon first. To move deadlines across, press **Copy my deadlines** in one and **Paste my deadlines** in the other. They travel through your device's clipboard. Pasting only adds what is missing, so doing it twice changes nothing.
+- **Inside another app.** Apps like Instagram, WeChat and Telegram open links in their own browser, which keeps its own storage. Groot asks whether to open your real browser instead. If the app blocks that, it shows how to do it by hand. Some apps' browsers look exactly like Safari, so Groot cannot tell and does not ask.
+- **How long it takes to start.** Add `?timing` to the address, and a line at the bottom of the page shows where the time went.
 - **Time zone.** Every due time follows your university's clock: Sydney time for UTS, UNSW, USyd and Macquarie, and Singapore time (GMT+8) for NUS, NTU and SMU, wherever your device is. Before you choose a university, the website uses your device's own time zone.
 - **Try a sample semester.** For someone just trying Groot, it fills their next semester with 9 made-up assignments of common types (a quiz, an annotated bibliography, a lab report, a reflective journal, a case study, a literature review, a group presentation, an essay and a report), due the way outlines say it, like "tuesday week 9 11:59pm". Choose your university first. A semester that has already started is skipped for the next one, because its early weeks are in the past. Each title starts with "Example: ", and **Remove examples** deletes exactly those. The types come from UTS's [Types of assignments](https://www.uts.edu.au/for-students/current-students/support/helps/self-help-resources/types-assignments) page, Macquarie's assessment types guide and NUS's grading policy.
 - **How it is built.** `website/build.py` copies the page (`website/`), the home page's script and styles (`web/static/`) and the Python files listed in `PY_FILES` in `web/browser.py`. Nothing else is copied, so a `.env` file or `deadlines.json` can never be published. The Website workflow (`.github/workflows/website.yml`) builds and publishes it on GitHub Pages after every change to `main`. `website/make_icons.py` draws the app icon (it needs Pillow).
@@ -491,7 +495,7 @@ Groot handles it for you. Google runs each Gemini model separately, so when one 
 Things to know:
 
 - **Only Gemini models are used as backups,** so your words never go to another company without you choosing it.
-- **The backups are not measured yet.** They were too busy to finish the outline evaluation on 1 and 2 Dec 2026, so if one answers, check its work.
+- **The backups were measured on outlines, not on the chat.** Each found 26 of 28 items with no silently wrong date (see [Results so far](#results-so-far)).
 - **A timeout is not handed over,** because the first model may already have read the outline.
 - **To turn backups off,** add `GROOT_BACKUPS=off` to `deadline_agent/.env`. Both evaluations always turn them off, so their scores belong to one model.
 
@@ -579,7 +583,20 @@ The tests prove the code follows its rules, but they never talk to Gemini. Two e
 | Real dates correct | 1 of 1 (100%) |
 | Silently wrong dates | 1 |
 
-The one miss: 33130's "Final Examination" is held in the week 12 tutorial, and Flash-Lite read it as plain "week 12", so its date would be a day out without a warning. The same evaluation of `gemini-3.6-flash`, `gemini-3.8-flash` and `gemini-4-hydrogen` could not finish on 1 and 2 Dec 2026: every try was "busy" or too slow.
+The one miss: 33130's "Final Examination" is held in the week 12 tutorial, and Flash-Lite read it as plain "week 12", so it could show the wrong day without a warning.
+
+**The two backup models, 4 and 5 Dec 2026:** the same five outlines. Both models were often busy or too slow, so it took several tries to get one full run of each. The full tables are in [eval/results-gemini-3.6-flash.md](../eval/results-gemini-3.6-flash.md) and [eval/results-gemini-3.8-flash.md](../eval/results-gemini-3.8-flash.md).
+
+| Measure | `gemini-3.6-flash` | `gemini-3.8-flash` |
+| --- | --- | --- |
+| Items found | 26 of 28 (93%) | 26 of 28 (93%) |
+| Items not invented | 26 of 26 (100%) | 26 of 26 (100%) |
+| Weights correct | 24 of 26 (92%) | 24 of 26 (92%) |
+| Timing correct | 6 of 6 (100%) | 6 of 6 (100%) |
+| Real dates correct | 1 of 1 (100%) | 1 of 1 (100%) |
+| Silently wrong dates | 0 | 0 |
+
+Both missed the same two items in 31265, for the reason given for the previous model below. Each score is one run on five outlines, so a gap of one or two items may be chance. `gemini-4-hydrogen` has no score, because no try up to 9 Dec 2026 finished, and Groot does not use it.
 
 **Outline evaluation, 6 Nov 2026, the previous model:** five real Spring 2026 UTS subject outlines (31250, 31265, 33130, 35010 and 41039), each answer key checked by hand, read with Gemini 3.5 Flash. The full table is in [eval/results.md](../eval/results.md).
 

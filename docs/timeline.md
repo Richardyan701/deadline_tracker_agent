@@ -4,9 +4,9 @@ This page follows Groot from its first commit to today: what was built and when,
 
 ## At a glance
 
-- **First version:** 10 to 11 October. **Then 52 pull requests** between 3 and 25 November.
-- **Automated tests:** 296 on 3 November, 1,457 on 5 November, 2,505 on 24 November and 2,789 on 25 November. They run on every change.
-- **Measured with the real AI, not just claimed:** 68 of 69 realistic student messages handled correctly with Gemini 3.5 Flash-Lite, and 93% of the assessments in five real UTS outlines found, with no date silently wrong.
+- **First version:** 10 to 11 October. **Then 58 pull requests** between 3 November and 5 December.
+- **Automated tests:** 296 on 3 November, 1,457 on 5 November, 2,505 on 24 November, 2,789 on 25 November and 2,858 on 5 December. They run on every change.
+- **Measured with the real AI, not just claimed:** 68 of 69 realistic student messages handled correctly with Gemini 3.5 Flash-Lite, and all 28 assessments in five real UTS outlines found, with one exam's timing misread.
 
 ## 1. The first version (10 to 11 October)
 
@@ -85,6 +85,15 @@ After exams I wrote down what I wanted Groot to do better: more universities, sa
 - [#51](https://github.com/Richardyan701/deadline_tracker_agent/pull/51) Plainer wording for calendar reminders
 - [#52](https://github.com/Richardyan701/deadline_tracker_agent/pull/52) The final counts from the week of hourly checks
 
+## 7. Ready for real phones (1 to 5 December)
+
+- [#53](https://github.com/Richardyan701/deadline_tracker_agent/pull/53) This timeline
+- [#54](https://github.com/Richardyan701/deadline_tracker_agent/pull/54) Due times follow the university's clock, not the device's
+- [#55](https://github.com/Richardyan701/deadline_tracker_agent/pull/55) A clearer first visit
+- [#56](https://github.com/Richardyan701/deadline_tracker_agent/pull/56) Gemini 3.5 Flash-Lite by default, after two days of testing models
+- [#57](https://github.com/Richardyan701/deadline_tracker_agent/pull/57) Fixes from a test on a real iPhone: a next-step guide, reminders beside Export, and Google Calendar links
+- [#58](https://github.com/Richardyan701/deadline_tracker_agent/pull/58) Moving deadlines between Safari and the Home Screen icon, and a way out of social apps' browsers
+
 ## What went well
 
 - **Measuring instead of guessing.** Each part that uses AI has its own test with real examples: realistic student messages, real subject outlines, and a week of hourly checks on Gemini to choose the backup order.
@@ -99,6 +108,7 @@ After exams I wrote down what I wanted Groot to do better: more universities, sa
 - **A test that failed for the wrong reason ([#21](https://github.com/Richardyan701/deadline_tracker_agent/pull/21)).** On GitHub's Python 3.14 runner, one test sometimes failed because a test server from the test before was still closing. The check now handles that, so the test no longer fails for a reason that has nothing to do with Groot.
 - **Gemini's small free limit.** Gemini 3.5 Flash allows only about 20 requests a day for free, and Google often answers "high demand". Setup now recommends Flash-Lite, which allows at least six times as many. A busy model hands its work to a backup ([#37](https://github.com/Richardyan701/deadline_tracker_agent/pull/37)), and the backup order comes from a week of hourly checks ([#43](https://github.com/Richardyan701/deadline_tracker_agent/pull/43), [#52](https://github.com/Richardyan701/deadline_tracker_agent/pull/52)).
 - **Too much to read.** The README and the home page were long. The README was shortened, with the detail moved to a reference page ([#23](https://github.com/Richardyan701/deadline_tracker_agent/pull/23), [#25](https://github.com/Richardyan701/deadline_tracker_agent/pull/25), [#34](https://github.com/Richardyan701/deadline_tracker_agent/pull/34)), and the home page text was cut down ([#50](https://github.com/Richardyan701/deadline_tracker_agent/pull/50), [#51](https://github.com/Richardyan701/deadline_tracker_agent/pull/51)).
+- **Deadlines three hours late.** On a device in Singapore, the website saved UTS deadlines in Singapore time. Now the university sets the clock ([#54](https://github.com/Richardyan701/deadline_tracker_agent/pull/54)).
 - **Only for UTS.** Groot now knows four Australian and three Singapore universities, and works at any other university too ([#30](https://github.com/Richardyan701/deadline_tracker_agent/pull/30), [#35](https://github.com/Richardyan701/deadline_tracker_agent/pull/35), [#45](https://github.com/Richardyan701/deadline_tracker_agent/pull/45), [#49](https://github.com/Richardyan701/deadline_tracker_agent/pull/49)).
 - **Laptop only.** Friends can now open the website, with nothing to install ([#48](https://github.com/Richardyan701/deadline_tracker_agent/pull/48)).
 - **One deadline at a time.** A whole list can now be pasted in at once ([#50](https://github.com/Richardyan701/deadline_tracker_agent/pull/50)).

@@ -41,7 +41,7 @@ SETTING = "GROOT_MODEL"
 # own allowance, and they all use the same key, so this costs nothing.
 # Both backups are bigger models that are often busy on the free tier (on the night of 1 Dec 2026
 # gemini-3.6-flash answered 1 of 5 checks and gemini-3.8-flash 0 of 5), so they come after
-# Flash-Lite, but when one answers it is a stronger model. Neither has an outline score yet.
+# Flash-Lite. On 4 and 5 Dec 2026 each read 26 of 28 items in the outline evaluation.
 # (gemini-3.5-flash is no longer listed: Google now answers it with gemini-3.6-flash.)
 BACKUP_MODELS = ["gemini-3.6-flash", "gemini-3.8-flash"]
 
