@@ -6,7 +6,7 @@ import SafariServices
 import SwiftUI
 import WebKit
 
-let site = URL(string: "https://richardyan701.github.io/deadline_tracker_agent/")!
+let site = URL(string: UserDefaults.standard.string(forKey: "site") ?? "https://richardyan701.github.io/deadline_tracker_agent/")!
 let mode = UserDefaults.standard.string(forKey: "mode") ?? "strict"
 
 struct InAppBrowser: UIViewRepresentable {

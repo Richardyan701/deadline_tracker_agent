@@ -1,0 +1,83 @@
+diff --git a/web/static/groot.css b/web/static/groot.css
+index 5d7ae8a..bf4d54f 100644
+--- a/web/static/groot.css
++++ b/web/static/groot.css
+@@ -647,13 +647,17 @@ input[type="checkbox"] {
+ }
+ 
+ /* Lined up with the page's content: 58rem wide at most, with 1rem either side on a phone */
+-#install-tip {
++#install-tip,
++#move-tip,
++#inapp-tip {
+   max-width: 58rem;
+   margin: 0.75rem auto 0;
+ }
+ 
+ @media (max-width: 60rem) {
+-  #install-tip {
++  #install-tip,
++  #move-tip,
++  #inapp-tip {
+     margin: 0.75rem 1rem 0;
+   }
+ }
+diff --git a/website/app.js b/website/app.js
+index a364c37..246610a 100644
+--- a/website/app.js
++++ b/website/app.js
+@@ -191,6 +191,9 @@ function run(action, body = "{}") {
+   if (CHANGES.has(action) && result.status === "success" && !save()) {
+     result.message += ` But ${NOT_KEPT.charAt(0).toLowerCase()}${NOT_KEPT.slice(1)}`;
+   }
++  if (CHANGES.has(action)) {
++    offerCopy();
++  }
+   return result;
+ }
+ 
+@@ -309,6 +312,16 @@ function setUpWebsiteButtons() {
+   });
+ }
+ 
++// The iPhone tip offers to copy the deadlines only once there are some to copy
++function offerCopy() {
++  let count = 0;
++  try {
++    count = JSON.parse(local.getItem(KEYS.deadlines) || "[]").length;
++  } catch {}
++  document.getElementById("install-move").hidden = count === 0;
++  document.getElementById("install-copy").hidden = count === 0;
++}
++
+ // On an iPhone or iPad, suggest adding Groot to the Home Screen, where Safari does not erase its data.
+ // iPads say they are Macs, so a Mac with a touch screen counts as an iPad.
+ function suggestHomeScreen() {
+@@ -319,7 +332,9 @@ function suggestHomeScreen() {
+     seen = local.getItem(INSTALL_SEEN);
+   } catch {}
+   const tip = document.getElementById("install-tip");
+-  tip.hidden = !apple || installed || seen === "yes";
++  // Inside a social app there is no Add to Home Screen, and offerRealBrowser already asks to leave
++  tip.hidden = !apple || installed || seen === "yes" || inAppName() !== "";
++  offerCopy();
+   document.getElementById("install-ok").addEventListener("click", () => {
+     tip.hidden = true;
+     try {
+diff --git a/website/index.html b/website/index.html
+index 72d931d..cd325e2 100644
+--- a/website/index.html
++++ b/website/index.html
+@@ -24,9 +24,10 @@
+ </head>
+ <body>
+ <div id="install-tip" class="warning time-zone-notice" role="status" hidden>
+-<p>On iPhone or iPad? Add Groot to your Home Screen <strong>before</strong> adding deadlines: tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>, and use that icon. The icon keeps its own copy of your deadlines, and Safari can erase this page's after 7 days without a visit. Already added some here? Press <strong>Download backup</strong>, then <strong>Restore a backup</strong> in the icon.</p>
++<p>Put Groot on your Home Screen <strong>first</strong>, so Safari can't erase your deadlines: tap <strong>Share</strong> (it may be behind <strong>•••</strong>), then <strong>Add to Home Screen</strong>.</p>
++<p id="install-move" hidden>Already added some here? Copy them, then paste them in the icon.</p>
+ <div class="actions">
+-<button type="button" id="install-copy" class="secondary">Copy my deadlines</button>
++<button type="button" id="install-copy" class="secondary" hidden>Copy my deadlines</button>
+ <button type="button" id="install-ok" class="secondary">OK</button>
+ </div>
+ <p id="install-message" class="message" role="status"></p>

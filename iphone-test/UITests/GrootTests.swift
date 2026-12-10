@@ -151,4 +151,31 @@ final class GrootTests: XCTestCase {
         say("move: deadline in the icon: \(containing(app, "Phone test").waitForExistence(timeout: 20))")
         shot("move-10-result"); tree("result", app)
     }
+
+    /// The shorter iPhone tip, and only one box inside a social app, from the build that is not live yet
+    func test6NewTips() {
+        let build = "http://localhost:8080/"
+        open(build)
+        XCTAssertTrue(safari.buttons["Add deadline"].waitForExistence(timeout: 180))
+        sleep(1); shot("new-1-first-screen")
+        let tip = safari.staticTexts.matching(NSPredicate(format: "label CONTAINS 'it may be behind'")).firstMatch
+        say("new: short tip shown: \(tip.exists), Copy offered with no deadlines: \(safari.buttons.matching(identifier: "Copy my deadlines").allElementsBoundByIndex.filter { $0.isHittable }.count > 0)")
+        let title = safari.webViews.textFields["Title"].firstMatch
+        _ = reach(title, in: safari); title.tap(); title.typeText("Phone test")
+        let when = safari.webViews.textFields.matching(NSPredicate(format: "label BEGINSWITH 'When'")).firstMatch
+        _ = reach(when, in: safari); when.tap(); when.typeText("next friday 5pm\n")
+        _ = containing(safari, "Saved 'Phone test'").waitForExistence(timeout: 15)
+        for _ in 0..<6 { safari.swipeDown(velocity: .fast) }
+        sleep(1); shot("new-2-with-deadline")
+        say("new: Copy offered at the top after adding one: \(safari.buttons["Copy my deadlines"].firstMatch.isHittable)")
+        safari.terminate()
+        let app = XCUIApplication()
+        app.launchArguments = ["-mode", "strict", "-site", build]
+        app.launch()
+        let yes = app.buttons["Yes, open my browser"]
+        _ = yes.waitForExistence(timeout: 60)
+        _ = app.buttons["Add deadline"].waitForExistence(timeout: 180)
+        sleep(1); shot("new-3-in-app")
+        say("new: in-app prompt shown: \(yes.exists), Home Screen tip also shown: \(containing(app, "it may be behind").exists)")
+    }
 }

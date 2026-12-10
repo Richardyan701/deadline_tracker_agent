@@ -5,7 +5,8 @@ targets:
     type: application
     platform: iOS
     sources: [App]
-    settings: {GENERATE_INFOPLIST_FILE: YES, INFOPLIST_KEY_UILaunchScreen_Generation: YES, SWIFT_VERSION: "5.0"}
+    info: {path: App/Info.plist, properties: {UILaunchScreen: {}, NSAppTransportSecurity: {NSAllowsArbitraryLoads: true}}}
+    settings: {SWIFT_VERSION: "5.0"}
   UITests:
     type: bundle.ui-testing
     platform: iOS
