@@ -123,7 +123,7 @@ Because both give you one place to keep your study life in order: a list of task
 - **Due times follow your university's clock:** Sydney time for UTS, UNSW, USyd and Macquarie, and Singapore time (GMT+8) for NUS, NTU and SMU, wherever you are. For a university that isn't listed, you pick its city. A line under the university picker shows the clock Groot is using. Before you choose, it uses your device's time zone on the website, or the country you picked during setup.
 - **UTS is the best tested.** UNSW, USyd, Macquarie and SMU have one real outline each behind them so far, and NUS and NTU none yet.
 - **One user, one local file.** There are no accounts, and nothing syncs between devices.
-- **On the website, your deadlines live in that browser only.** Download a backup now and then. On an iPhone or iPad, add Groot to your Home Screen: Safari can erase a website's data if you use Safari for 7 days without visiting it, and a Home Screen app is counted separately. See [Groot's website](docs/reference.md#groots-website).
+- **On the website, your deadlines live in that browser only.** Download a backup now and then. On an iPhone or iPad, add Groot to your Home Screen: Safari can erase a website's data if you use Safari for 7 days without visiting it, and a Home Screen app is counted separately. The icon keeps its own copy of your deadlines, so add it first, or move them with **Copy my deadlines** and **Paste my deadlines**. See [Groot's website](docs/reference.md#groots-website).
 - **Run it on your own computer only.** The chat page has no login.
 - **The grade calculator can't check minimum rules** (like a minimum exam mark). Read your subject outline.
 
@@ -160,6 +160,7 @@ The git history shows this openly: Claude is credited as co-author on the commit
 | 7 to 13 Nov | Measured how well it works, added editing, and made the README easier to read. Then a break for exams |
 | 16 to 19 Nov | Worked through my own feedback: more universities, a check for sensitive details, a choice of AI model, a backup when Gemini is busy, and a demo |
 | 24 to 25 Nov | Singapore universities, week-number dates, a website with nothing to install, reminder times, and pasting in many deadlines at once |
+| 1 to 5 Dec | Due times on each university's own clock, a more accurate default model, and fixes from a test on a real iPhone |
 
 The [full timeline](docs/timeline.md) lists every change, what went well, and what we fixed along the way.
 
