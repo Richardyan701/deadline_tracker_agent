@@ -191,6 +191,9 @@ function run(action, body = "{}") {
   if (CHANGES.has(action) && result.status === "success" && !save()) {
     result.message += ` But ${NOT_KEPT.charAt(0).toLowerCase()}${NOT_KEPT.slice(1)}`;
   }
+  if (CHANGES.has(action)) {
+    offerCopy();
+  }
   return result;
 }
 
@@ -309,6 +312,16 @@ function setUpWebsiteButtons() {
   });
 }
 
+// The iPhone tip offers to copy the deadlines only once there are some to copy
+function offerCopy() {
+  let count = 0;
+  try {
+    count = JSON.parse(local.getItem(KEYS.deadlines) || "[]").length;
+  } catch {}
+  document.getElementById("install-move").hidden = count === 0;
+  document.getElementById("install-copy").hidden = count === 0;
+}
+
 // On an iPhone or iPad, suggest adding Groot to the Home Screen, where Safari does not erase its data.
 // iPads say they are Macs, so a Mac with a touch screen counts as an iPad.
 function suggestHomeScreen() {
@@ -319,7 +332,9 @@ function suggestHomeScreen() {
     seen = local.getItem(INSTALL_SEEN);
   } catch {}
   const tip = document.getElementById("install-tip");
-  tip.hidden = !apple || installed || seen === "yes";
+  // Inside a social app there is no Add to Home Screen, and offerRealBrowser already asks to leave
+  tip.hidden = !apple || installed || seen === "yes" || inAppName() !== "";
+  offerCopy();
   document.getElementById("install-ok").addEventListener("click", () => {
     tip.hidden = true;
     try {

@@ -647,13 +647,17 @@ input[type="checkbox"] {
 }
 
 /* Lined up with the page's content: 58rem wide at most, with 1rem either side on a phone */
-#install-tip {
+#install-tip,
+#move-tip,
+#inapp-tip {
   max-width: 58rem;
   margin: 0.75rem auto 0;
 }
 
 @media (max-width: 60rem) {
-  #install-tip {
+  #install-tip,
+  #move-tip,
+  #inapp-tip {
     margin: 0.75rem 1rem 0;
   }
 }
