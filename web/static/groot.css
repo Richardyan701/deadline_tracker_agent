@@ -802,6 +802,50 @@ label.check {
   color: var(--bad-ink);
 }
 
+/* A line that can be added, but whose date may not be the one meant */
+.paste-rows li.doubt .row-note {
+  color: var(--warn-ink);
+  font-weight: 600;
+}
+
+/* "Copy this prompt": three steps for turning an outline into a list with any AI chatbot */
+.ask-ai {
+  margin: 0.75rem 0 1rem;
+  padding: 0.75rem 1rem;
+  border-left: 4px solid var(--green);
+  border-radius: 4px;
+  background: var(--ok-bg);
+}
+
+.ask-ai p {
+  margin: 0;
+}
+
+.ask-ai ol {
+  margin: 0.5rem 0;
+  padding-left: 1.5rem;
+}
+
+.ask-ai li {
+  margin: 0.4rem 0;
+}
+
+.ask-ai .more {
+  margin-top: 0.5rem;
+}
+
+/* The prompt keeps its lines, and wraps on a phone instead of scrolling sideways */
+#prompt-text {
+  margin: 0.5rem 0 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--card);
+  font-size: 0.85rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 /* ---------- the Edit box on the home page ---------- */
 
 dialog {

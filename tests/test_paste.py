@@ -3,13 +3,15 @@
 No API key and no internet needed. The clock is frozen at Thursday 5 Nov 2026, 10:00 AM.
 """
 
-from datetime import datetime
+import html
+import re
+from datetime import date, datetime
 
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from deadline_agent import paste, tools
+from deadline_agent import calendars, paste, tools
 from web import app as web_app
 
 NOW = datetime(2026, 11, 5, 10, 0)
@@ -96,7 +98,7 @@ def test_problems_are_explained_and_nothing_is_saved():
     assert titles() == ["Old quiz"]  # checking never saves
 
 
-@pytest.mark.parametrize("text", ["", "   \n\n ", None, 42, ["Quiz, friday"]])
+@pytest.mark.parametrize("text", ["", "   \n\n ", None, 42, ["Quiz, friday"], "```\n```", "|---|---|", "---\n***"])
 def test_nothing_pasted(text):
     assert paste.check(text) == {"status": "error", "message": "Paste your deadlines first, one per line.", "rows": []}
 
@@ -109,6 +111,119 @@ def test_too_many_lines():
 def test_a_very_long_line():
     [row] = paste.check("Quiz, 20 dec, " + "x" * 400)["rows"]
     assert not row["ok"] and row["message"] == "This line is longer than 300 characters."
+
+
+# ---------- a chatbot's answer to PROMPT ----------
+
+
+def test_the_prompts_examples_are_understood():
+    # The examples themselves are never added (see below), so here they get a real subject code
+    tools.choose_session("NUS_AY2627_S2")
+    examples = [line.replace("ABC123", "BIO1001") for line in paste.PROMPT.splitlines() if line.startswith("ABC123")]
+    result = paste.check("\n".join(examples))
+    assert [(row["title"], row["due"], row["subject"], row["ok"]) for row in result["rows"]] == [
+        ("BIO1001 Quiz 1", "Friday 29 Jan 2027, 5:00 PM", "Biology", True),
+        ("BIO1001 Essay", "Saturday 20 Nov 2027, 11:59 PM", "Biology", True),
+        ("BIO1001 Lab test", "", "Biology", False),
+        ("BIO1001 Final exam", "", "Biology", False),
+    ]
+    assert result["rows"][2]["message"].startswith("Which day of week 10 is it due?")
+    assert result["rows"][3]["message"] == paste.NO_DATE_HELP
+
+
+def test_no_date_asks_the_student_to_look_it_up():
+    [row] = paste.check("BIO1001 Final exam | No date | Biology")["rows"]
+    assert (row["title"], row["subject"], row["ok"]) == ("BIO1001 Final exam", "Biology", False)
+    assert row["message"] == "The outline gives no date. Look it up, then type it in the box instead of 'no date'."
+
+
+def test_a_code_block_or_a_whole_copied_chat_gives_only_the_answer():
+    answer = "```text\nBIO1001 Quiz 1 | 20 nov 5pm | Biology\nBIO1001 Essay | 20 dec | Biology\n```"
+    expected = [
+        ("BIO1001 Quiz 1", "Friday 20 Nov 2026, 5:00 PM", "Biology", True),
+        ("BIO1001 Essay", "Sunday 20 Dec 2026, 11:59 PM", "Biology", True),
+    ]
+    assert rows(answer) == expected
+    # The prompt's own lines are left out, so its made-up examples are never added
+    assert rows(paste.PROMPT + "\n\n" + answer) == expected
+
+
+def test_the_prompt_pasted_by_mistake_says_so():
+    assert paste.check(paste.PROMPT) == {"status": "error", "message": paste.ONLY_THE_PROMPT, "rows": []}
+    assert paste.add(paste.PROMPT)["rows"] == [] and titles() == []
+
+
+def test_a_table_from_a_chatbot():
+    result = paste.check("| Title | When | Subject |\n|---|---|---|\n| BIO1001 Quiz 1 | 20 nov 5pm | Biology |")
+    assert len(result["rows"]) == 2  # the |---| line is left out
+    heading, quiz = result["rows"]
+    assert not heading["ok"]
+    assert (quiz["title"], quiz["due"], quiz["subject"], quiz["ok"]) == ("BIO1001 Quiz 1", "Friday 20 Nov 2026, 5:00 PM", "Biology", True)
+
+
+def test_a_day_name_with_the_date_as_chatbots_write_it():
+    assert rows("Web 1 | sun 2 may 2027 11:59pm | Web Systems") == [("Web 1", "Sunday 2 May 2027, 11:59 PM", "Web Systems", True)]
+    [row] = paste.check("Web 2 | fri 2 may 2027 | Web Systems")["rows"]
+    assert not row["ok"] and row["message"] == "2 May 2027 is a Sunday, not a Friday. Please check the day and the date."
+
+
+def test_a_year_that_is_a_time_stays_on_its_line():
+    # The date has a problem, so "2359" stays with it instead of becoming the subject
+    [row] = paste.check("Essay, 20 Nov, 2359")["rows"]
+    assert (row["title"], row["subject"], row["ok"]) == ("Essay", "", False)
+    assert row["message"] == "Groot can't use 2359 as the year. If it's the time 11:59pm, write it like that."
+
+
+# ---------- dates that may not be the ones meant ----------
+
+
+def test_a_day_or_a_time_with_no_week_or_date_is_pointed_out():
+    result = paste.check("Poster | thursday 2pm | Biology\nQuiz | 5pm | Biology\nEssay | 20 dec | Biology")
+    assert result["message"] == "All 3 lines can be added, but check the 2 dates pointed out below first."
+    assert [row["ok"] for row in result["rows"]] == [True, True, True]
+    assert [row["doubt"] for row in result["rows"]] == [True, True, False]
+    assert result["rows"][0]["message"] == "There's no week or date here, so Groot used the next Thursday. Check this date."
+    assert result["rows"][1]["message"] == "There's no week or date here, so Groot used today. Check this date."
+
+
+def test_a_date_outside_the_chosen_session_is_pointed_out():
+    tools.choose_session("NUS_AY2627_S2")  # 11 Jan to May 2027
+    result = paste.check("Essay | 20 dec | Biology\nLab | 20 jun 2027 | Biology\nQuiz | 20 feb 2027 | Biology")
+    assert [row["message"] for row in result["rows"]] == [
+        "That's before week 1 of NUS AY2026/27 Semester 2 (Jan to May 2027), so check this date.",
+        "That's after NUS AY2026/27 Semester 2 (Jan to May 2027) ends, so check this date.",
+        "",
+    ]
+    assert [row["doubt"] for row in result["rows"]] == [True, True, False]
+
+
+def test_a_list_the_student_typed_gets_no_extra_notes():
+    # Only a chatbot's answer, with | between the parts, is checked like that
+    tools.choose_session("NUS_AY2627_S2")
+    result = paste.check("Quiz 1, friday 5pm\nEssay, 20 dec")
+    assert [(row["ok"], row["message"], row["doubt"]) for row in result["rows"]] == [(True, "", False), (True, "", False)]
+    assert result["message"] == "All 2 lines look good. Check the dates, then add them."
+
+
+def test_a_session_the_student_described_has_no_known_end():
+    tools.choose_session(calendars.custom_code(date(2027, 3, 1), 12))
+    messages = [row["message"] for row in paste.check("Essay | 20 dec 2027 | Biology\nQuiz | 20 feb 2027 | Biology")["rows"]]
+    assert messages == ["", "That's before week 1 of your session, so check this date."]
+
+
+def test_a_pointed_out_date_keeps_its_note_after_adding():
+    result = paste.add("Poster | thursday 2pm | Biology\nEssay | 20 dec | Biology")
+    assert result["rows"][0]["message"] == (
+        "Saved 'Poster', due Thursday 12 Nov 2026, 2:00 PM."
+        " There's no week or date here, so Groot used the next Thursday. Check this date."
+    )
+    assert [row["doubt"] for row in result["rows"]] == [True, False]
+
+
+def test_a_week_note_is_not_said_twice_after_adding():
+    tools.choose_session("UNSW_T1_2027")
+    [row] = paste.add("Lab | friday week 6 | Biology")["rows"]  # UNSW's flexibility week, and Good Friday
+    assert row["doubt"] and row["message"].count("flexibility week") == 1
 
 
 # ---------- adding ----------
@@ -160,3 +275,20 @@ def test_the_page_has_the_paste_box(client):
     page = client.get("/groot").text
     assert '<details id="paste-box" class="paste-box">' in page
     assert '<textarea id="paste-text" name="text" rows="6" spellcheck="false" aria-describedby="paste-hint"></textarea>' in page
+
+
+def test_the_paste_box_shows_the_prompt_to_copy(client):
+    page = client.get("/groot").text
+    box = page[page.index('<details id="paste-box"'):page.index('<form id="paste-form">')]
+    assert '<button type="button" id="copy-prompt-button" class="secondary">Copy this prompt</button>' in box
+    assert '<p id="copy-prompt-message" class="message" role="status"></p>' in box
+    shown = re.search(r'<pre id="prompt-text">(.*?)</pre>', box, re.S)[1]
+    assert html.unescape(shown) == paste.PROMPT  # exactly what the button copies
+    assert 'id="outline-link"' not in page  # the laptop version has "Import from outlines" instead
+
+
+def test_home_js_copies_the_prompt_or_selects_it():
+    script = (web_app.STATIC_DIR / "home.js").read_text(encoding="utf-8")
+    assert "navigator.clipboard.writeText(promptText.textContent)" in script
+    assert "getSelection().selectAllChildren(promptText)" in script  # when the browser refuses
+    assert 'document.getElementById("outline-link")?.addEventListener("click"' in script

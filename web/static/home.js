@@ -342,11 +342,12 @@ const pasteAdd = document.getElementById("paste-add");
 const pasteMessage = document.getElementById("paste-message");
 const pasteRows = document.getElementById("paste-rows");
 
-// One list item per line, built with textContent, so nothing pasted can turn into HTML
+// One list item per line, built with textContent, so nothing pasted can turn into HTML.
+// A line that can be added but whose note says to check its date stands out ("doubt").
 function showRows(rows) {
   pasteRows.replaceChildren(
     ...rows.map((row) => {
-      const item = element("li", "", row.ok ? "ok" : "problem");
+      const item = element("li", "", row.ok ? (row.doubt ? "ok doubt" : "ok") : "problem");
       const subject = row.subject ? ` (${row.subject})` : "";
       const what = row.title ? `${row.title}: ${row.due || "no date yet"}${subject}` : `Line ${row.line}: ${row.text}`;
       item.append(element("span", what, "row-what"));
@@ -383,7 +384,11 @@ pasteText.addEventListener("input", () => {
 pasteAdd.addEventListener("click", async () => {
   pasteAdd.disabled = true;
   try {
-    await sendPaste(true);
+    const result = await sendPaste(true);
+    if ((result.rows || []).length) {
+      // Keep only the lines still to fix (like a chatbot's "no date" lines), so checking again skips the added ones
+      pasteText.value = result.rows.filter((row) => !row.ok).map((row) => row.text).join("\n");
+    }
     pasteAdd.hidden = true;
     await refreshLists();
   } catch {
@@ -391,6 +396,29 @@ pasteAdd.addEventListener("click", async () => {
   } finally {
     pasteAdd.disabled = false;
   }
+});
+
+// "Copy this prompt": the prompt for an AI chatbot (PROMPT in deadline_agent/paste.py), also shown under "See the prompt"
+const copyPromptButton = document.getElementById("copy-prompt-button");
+const promptBox = document.getElementById("prompt-box");
+const promptText = document.getElementById("prompt-text");
+const copyPromptMessage = document.getElementById("copy-prompt-message");
+
+copyPromptButton.addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText(promptText.textContent);
+    show(copyPromptMessage, {status: "success", message: "Copied. Now paste it into an AI chatbot, and add your outline."});
+  } catch {
+    // Some in-app browsers refuse, and plain http pages have no clipboard: select it, to copy by hand
+    promptBox.open = true;
+    getSelection().selectAllChildren(promptText);
+    show(copyPromptMessage, {status: "error", message: "This browser didn't allow copying. The prompt is selected below, so copy it from there."});
+  }
+});
+
+// The website's "Let an AI chatbot list every deadline" link opens "Add many at once" as it jumps there
+document.getElementById("outline-link")?.addEventListener("click", () => {
+  document.getElementById("paste-box").open = true;
 });
 
 // Hand a file to the browser to save, the same as clicking a download link.

@@ -19,7 +19,7 @@ Groot is one web app that runs on your own computer. It has three pages, and all
 - **Which week it is.** Under the title, a line like "Today is in week 7 of NUS AY2026/27 Semester 2 (Jan to May 2027)." It also says when the session has not started, is on a break, is in the exam period or has finished.
 - **Add a deadline** takes a title, a due date in plain words like "next friday 5pm" and an optional subject. It follows the same rules as the chat, see [Date phrases it understands](#date-phrases-it-understands), and shows the same message, good or bad. The **Your university** picker sets your university and session, so you can type dates like "friday week 7", see [Week numbers](#week-numbers).
 - **UTS tip.** While a UTS session is chosen, a short tip under the due date box says that most Canvas assignments can get an instant 3-day extension with no documents, requested in Canvas (Assignment Extensions) in the 14 days before the due date, and not for quizzes, exams or in-class tasks. It links to [UTS's short extensions page](https://www.uts.edu.au/current-students/managing-your-course/classes-and-assessment/special-circumstances/short-extensions), which has the full rules. The wording was checked against that page on 24 Nov 2026. Groot never moves a due date by itself, because nothing changes until you request the extension. If you get one, edit the date.
-- **Add many at once**, under the add form, takes a pasted list with one deadline per line, see [Adding many at once](#adding-many-at-once).
+- **Add many at once**, under the add form, takes a pasted list with one deadline per line. Its **Copy this prompt** button gives you a prompt that gets any AI chatbot to write that list from a subject outline. See [Adding many at once](#adding-many-at-once).
 - **The next step.** Until you have exported once, a line at the top says what to do next, with a button that jumps there: choose your university, add a deadline, then get reminders.
 - **Get reminders**, under the lists, has everything for your calendar. **Calendar reminders** picks when your calendar app reminds you, **Export to calendar** downloads `deadlines.ics` (see [Export to your calendar](#export-to-your-calendar)), and a note says when your deadlines have changed since your last export. **On a phone, or using Google Calendar?** has steps for each phone, and an **Add to Google Calendar** link for each of your next 20 deadlines. Those links use Google's own usual reminders, not the times you picked.
 - **The privacy note** is one short line. **Privacy details** opens the full note.
@@ -70,6 +70,7 @@ These are real results from the code with the clock set to **Thursday 5 Nov 2026
 | `thursday` (today is Thursday) | Thursday 12 Nov 2026, 11:59 PM |
 | `20 nov`, `20th november` or `20/11` | Friday 20 Nov 2026, 11:59 PM |
 | `20 nov 2026` or `20/11/2026` | Friday 20 Nov 2026, 11:59 PM |
+| `fri 20 nov` or `friday 20/11/2026` | Friday 20 Nov 2026, 11:59 PM |
 | `20 jan` | Wednesday 20 Jan 2027, 11:59 PM |
 | `end of the week` | Sunday 8 Nov 2026, 11:59 PM |
 | `end of next week` | Sunday 15 Nov 2026, 11:59 PM |
@@ -89,7 +90,8 @@ The rules behind the table:
 - **Times** can be `5pm`, `5 pm`, `5:30pm`, `5.30pm`, `17:00`, `noon`, `midday` or `midnight`. "midnight" means 11:59 PM on that same day, and "12am" means the very start of the day. A time like `5:30` with no am or pm is refused with a question, because it could be morning or evening. `17:30` works.
 - **Adding a time** works with `today`, `tomorrow`, `in 3 days`, a weekday or a date, as in `in 3 days 9am`. It does not work with `in 3 hours`, `in 30 minutes` or `end of the week`.
 - **Day comes before month**, as in Australia. `12/11` is 12 November.
-- **A day and month with no year** means the next time that date comes round. In November, `20 jan` means January next year. A year you type is always used. When a date lands in a later year, the reply points it out, for example "That's in 2027, not this year."
+- **A day and month with no year** means the next time that date comes round. In November, `20 jan` means January next year. A year you type is used, unless it is before 2000 or more than 5 years ahead. When a date lands in a later year, the reply points it out, for example "That's in 2027, not this year."
+- **A day name before a date** has to match it. `fri 20 nov` works, but `sat 20 nov` is refused: "20 Nov 2026 is a Friday, not a Saturday. Please check the day and the date."
 - **Short names** work for weekdays (`mon`, `tue`, `tues`, `wed`, `thu`, `thur`, `thurs`, `fri`, `sat`, `sun`) and months (`jan` to `dec`, plus `sept`).
 - **Small words are ignored.** Upper and lower case, commas and the words "due", "by", "on" and "at" make no difference, so `due on Friday at 5pm` works.
 - **Numbers** in "in 3 days" go up to 999, and "a" or "an" also work, as in "in a week" or "in an hour".
@@ -98,6 +100,7 @@ Some things are refused. Nothing is saved, and the reply says why:
 
 - **Phrases it does not know**, such as `next week`, `the day after tomorrow`, `nov 20` (month first), `20/11/26` (a two-digit year) or `20-11-2026`. The reply gives examples of what to type: "I couldn't work out a date from 'next week'. Try something like 'next friday 5pm', 'in 3 days' or '20 nov'."
 - **Dates that do not exist**, such as `30 feb`. February has already passed in November, so it looks at next year, and the reply starts with "30 Feb 2027 doesn't exist, so please check the day and month." followed by the same examples.
+- **A year before 2000 or more than 5 years ahead**, which is usually a 24-hour time. Many outlines write 11:59 PM as `2359`, so `20 nov 2359` gets "Groot can't use 2359 as the year. If it's the time 11:59pm, write it like that."
 - **Dates in the past**, such as `9am` when it is already 10 AM. The reply shows the date it understood so you can check it: "'9am' would be Thursday 5 Nov 2026, 9:00 AM, which is already in the past. Please check the date and time."
 
 ### Week numbers
@@ -229,6 +232,7 @@ A deadline can also have `"weight_percent"` and `"mark_percent"`, each a number 
 - **Inside another app.** Apps like Instagram, WeChat and Telegram open links in their own browser, which keeps its own storage. Groot asks whether to open your real browser instead. If the app blocks that, it shows how to do it by hand. Some apps' browsers look exactly like Safari, so Groot cannot tell and does not ask.
 - **How long it takes to start.** Add `?timing` to the address, and a line at the bottom of the page shows where the time went.
 - **Time zone.** Every due time follows your university's clock: Sydney time for UTS, UNSW, USyd and Macquarie, and Singapore time (GMT+8) for NUS, NTU and SMU, wherever your device is. Before you choose a university, the website uses your device's own time zone.
+- **Got a subject outline?** A line under **Add a deadline** opens **Add many at once**, where **Copy this prompt** gets ChatGPT, Gemini or any other AI chatbot to list every assessment in your outline. You paste the chatbot's answer back, see [Adding many at once](#adding-many-at-once). Your outline goes to the chatbot's company, not to Groot.
 - **Try a sample semester.** For someone just trying Groot, it fills their next semester with 9 made-up assignments of common types (a quiz, an annotated bibliography, a lab report, a reflective journal, a case study, a literature review, a group presentation, an essay and a report), due the way outlines say it, like "tuesday week 9 11:59pm". Choose your university first. A semester that has already started is skipped for the next one, because its early weeks are in the past. Each title starts with "Example: ", and **Remove examples** deletes exactly those. The types come from UTS's [Types of assignments](https://www.uts.edu.au/for-students/current-students/support/helps/self-help-resources/types-assignments) page, Macquarie's assessment types guide and NUS's grading policy.
 - **How it is built.** `website/build.py` copies the page (`website/`), the home page's script and styles (`web/static/`) and the Python files listed in `PY_FILES` in `web/browser.py`. Nothing else is copied, so a `.env` file or `deadlines.json` can never be published. The Website workflow (`.github/workflows/website.yml`) builds and publishes it on GitHub Pages after every change to `main`. `website/make_icons.py` draws the app icon (it needs Pillow).
 
@@ -244,7 +248,24 @@ Paste a list into **Add many at once**, one deadline per line: the title, when i
 | `Quiz 2, 20 nov, 5pm` | a date can hold a comma: the longest part that is a date wins |
 | `- Quiz 3, 20 nov` or `3. Quiz 3, 20 nov` | bullets and numbers at the start are ignored |
 
-**Check the list** shows how Groot read each line, with the full date, and why any line cannot be added: a date it does not understand, a title already saved or listed twice, a line with no separator, or a date in the past. Nothing is saved until **Add these**, which adds the ready lines through the same tool as one deadline at a time, so sensitive details are still held back. Up to 100 lines of up to 300 characters each. No AI is used. The rules are in `deadline_agent/paste.py`.
+**Check the list** shows how Groot read each line, with the full date, and why any line cannot be added: a date it does not understand, a title already saved or listed twice, a line with no separator, or a date in the past. Nothing is saved until **Add these**, which adds the ready lines through the same tool as one deadline at a time, so sensitive details are still held back. Up to 100 lines of up to 300 characters each. Groot uses no AI here. The rules are in `deadline_agent/paste.py`.
+
+### From a subject outline, with any AI chatbot
+
+The website can't read outlines yet, and many students already use an AI chatbot, so **Add many at once** starts with a prompt to give it:
+
+1. Press **Copy this prompt**.
+2. Paste it into an AI chatbot like ChatGPT or Gemini, and add your outline.
+3. Paste the chatbot's answer into the box, then press **Check the list**.
+
+The prompt is `PROMPT` in `deadline_agent/paste.py`, and **See the prompt** shows it. It asks for one line per assessment, `title | when it's due | subject name`, in a code block. It keeps every assessment, even one with no date, because many outlines leave the dates to Canvas (22 of the 28 assessments in the five UTS outlines in `eval/` have no date or week). It gives each part that is marked separately, like a draft and the final report, its own line. It keeps weeks as weeks, so Groot turns them into dates with your university's calendar, and it writes `no date` when the outline gives none. Then Groot:
+
+- asks you to look up each `no date` line, and asks which day for a line with only a week;
+- points out two mistakes that still give a real date: a day or time with no week or date (like `thursday 2pm`, when the outline said Thursday of week 10), and a date outside your chosen session (like the wrong year). It only checks lines with `|` in them, so a list you type yourself is left alone;
+- leaves out the prompt's own lines and the ``` marks, so copying the whole chat is fine, and says so if you paste only the prompt;
+- after **Add these**, keeps only the lines still to fix in the box.
+
+If the browser won't copy, as in some apps' built-in browsers, the prompt is selected under **See the prompt** so you can copy it yourself. Chatbots can get dates wrong, so check each one, and leave private details like your student ID out of the chat.
 
 ## Export to your calendar
 
@@ -711,7 +732,7 @@ web/                 Groot's web app, started with python -m web
   preview.py         the import page's Preview
   static/            the CSS and JavaScript the pages load
 eval/                the two evaluations, see Measuring how well it works
-tests/               about 2,800 tests, no API key needed
+tests/               about 2,900 tests, no API key needed
 docs/superpowers/specs/2026-11-04-outline-dropbox-design.md   the drop box's design, written before it was built
 .github/workflows/tests.yml
 requirements.txt     every package at an exact version
@@ -755,11 +776,11 @@ start_groot.sh, start_groot.bat    the start files
 
 ## Tests and CI
 
-There are about 2,800 tests, run with pytest:
+There are about 2,900 tests, run with pytest:
 
 | File | Tests | What they cover |
 | --- | --- | --- |
-| `tests/test_dates.py` | 182 | Every date phrase, weekdays near the weekend, new months and years, leap days, daylight saving, and refused input |
+| `tests/test_dates.py` | 194 | Every date phrase, weekdays near the weekend, new months and years, leap days, daylight saving, day names with dates, years that are really times, and refused input |
 | `tests/test_documents.py` | 137 | Every file type, telling the kind from the contents, macros, passwords, zip bombs, XML tricks, links that must never be fetched, and LibreOffice with a stand-in and the real program |
 | `tests/test_reminders.py` | 113 | Reminder groups, exact edges like 11:59 PM, the friendly phrases, the reminders block, and the prompt injection protection |
 | `tests/test_outline.py` | 109 | What the outline reader sends to Gemini, how the answer is checked, prompt injection and API errors, with a fake Gemini |
@@ -783,9 +804,9 @@ There are about 2,800 tests, run with pytest:
 | `tests/test_edit.py` | 31 | Editing a deadline: each change, refused dates and titles, odd arguments, `POST /groot/api/edit` and the Edit button |
 | `tests/test_web_grades.py` | 24 | The Heads up box, the Grades section, `POST /groot/api/mark` and its Origin check |
 | `tests/test_browser.py` | 36 | Groot's website: every request, backups and restores, the standard-library-only check, the build's exact file list, the page's security rules and the app icon |
-| `tests/test_paste.py` | 28 | Adding many at once: every way of writing a line, each problem, adding only the ready lines, and the route |
+| `tests/test_paste.py` | 46 | Adding many at once: every way of writing a line, each problem, a chatbot's answer to the prompt, dates to check, adding only the ready lines, the route and the Copy this prompt box |
 | `tests/test_calendar_reminders.py` | 19 | Choosing reminder times, every reminder in the calendar file, the "export again" note at each change, and the route's Origin check |
-| `tests/test_week_dates.py` | 62 | Week-number dates at every university, the question when no day is given, quiet weeks, public holidays, refused weeks, the saved choice and where a day falls in a session |
+| `tests/test_week_dates.py` | 64 | Week-number dates at every university, the question when no day is given, quiet weeks, public holidays, refused weeks, the saved choice and where a day falls in a session |
 
 No test needs an API key or the internet. Each test saves to its own temporary file, and every test that depends on the date sets the clock itself, so the results never depend on today's date.
 
@@ -801,6 +822,7 @@ GitHub Actions runs the tests on every push to `main` and on every pull request,
 - **The outline reader can make mistakes.** Gemini can miss an item or misread a weight or a week, so always check the review table before you save. Rows that are assumed or need your date say so, but a misread week still gives a date that looks fine. On 5 real outlines it found 93% of the assessments and invented none, but one outline (31265) had two missed items and two wrong weights. See [Results so far](#results-so-far).
 - **Old .doc and .ppt files depend on LibreOffice**, which runs with your own permissions. Groot blocks macros, link updates and web addresses, but it cannot rule out every trick a file from someone else might try, for example a link to a network share on Windows, or a bug in an old LibreOffice. Keep LibreOffice up to date, and save an old file from someone you do not trust as a PDF before you import it.
 - **The chat is ADK's development page.** It has no login and is made for building agents, so only run Groot on your own computer. Port 8000 is fixed in the code.
+- **A chatbot's list can still be wrong in ways Groot can't see.** Groot points out a missing week or a date outside your session, but not a wrong week number or a missed assessment, so check the list against your outline.
 - **English only.** Date words like "friday" and "tomorrow" must be in English.
 - **Editing changes the title, due date and subject only.** Weights and marks are changed in the Grades section or with `set_mark`. Renaming a deadline gives it a new calendar ID, so a calendar that already imported it will show both the old and the new event.
 - **The editing cases were only run on Flash-Lite.** The 63 of 63 result for `gemini-3.5-flash` was measured before `edit_deadline` and its 6 cases existed, because that model's free limit is about 20 requests a day.
