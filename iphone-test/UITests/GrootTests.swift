@@ -295,11 +295,16 @@ final class GrootTests: XCTestCase {
     // Does it fit its card on an iPhone, like the calendar's fields?
     func test9CustomWeek1() {
         open("http://localhost:8080/")
-        let ready = safari.buttons["Add deadline"].firstMatch
-        var waited = 0
-        while waited < 420 && !ready.exists { sleep(15); waited += 15 }
-        say("custom: Groot ready after about \(waited) s: \(ready.exists)")
-        guard ready.exists, let session = box("Your university and session") else { return }
+        // Wait for the new page: right after opening, the last test's page can still be on screen
+        sleep(10)
+        var found: XCUIElement? = nil
+        var waited = 10
+        while waited < 420 {
+            if safari.buttons["Add deadline"].firstMatch.exists, let picker = box("Your university and session") { found = picker; break }
+            sleep(15); waited += 15
+        }
+        say("custom: Groot ready after about \(waited) s: \(found != nil)")
+        guard let session = found else { shot("custom-0-not-ready"); tree("custom-0", safari); return }
         _ = reach(session, in: safari)
         session.tap(); sleep(2)
         shot("custom-1-list"); tree("custom-1", safari)
