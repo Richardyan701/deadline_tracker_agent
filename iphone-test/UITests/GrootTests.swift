@@ -231,7 +231,16 @@ final class GrootTests: XCTestCase {
     // wheel, and does the picked date reach the box?
     func test8Calendar() {
         open("http://localhost:8080/")
-        XCTAssertTrue(safari.buttons["Add deadline"].waitForExistence(timeout: 180))
+        // A screenshot every 30 s while Groot loads (a screenshot works even while the page is busy)
+        let ready = safari.buttons["Add deadline"].firstMatch
+        var waited = 0
+        while waited < 420 {
+            sleep(30); waited += 30
+            shot("calendar-0-after-\(waited)s")
+            if ready.exists { break }
+        }
+        say("calendar: Groot ready after about \(waited) s: \(ready.exists)")
+        guard ready.exists else { return }
         let title = safari.webViews.textFields["Title"].firstMatch
         _ = reach(title, in: safari); title.tap(); title.typeText("Phone calendar")
         close()

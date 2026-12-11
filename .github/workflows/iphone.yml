@@ -44,7 +44,7 @@ jobs:
           set -o pipefail
           cd iphone-test
           xcodebuild test -project GrootPhone.xcodeproj -scheme GrootPhone -destination "id=$UDID" \
-            -only-testing:UITests/GrootTests/test8Calendar \
+            -only-testing:UITests/GrootTests/test1Timing -only-testing:UITests/GrootTests/test8Calendar \
             -resultBundlePath ../result.xcresult CODE_SIGNING_ALLOWED=NO 2>&1 | tee ../log.txt | grep -E 'RESULT|error:|Test Case|\*\* ' 
       - name: Collect the screenshots
         if: always()

@@ -188,7 +188,7 @@ index 97e93ff..a058cb4 100644
  
  .drop-zone {
 diff --git a/web/static/home.js b/web/static/home.js
-index f3a3c3d..a4c38b7 100644
+index f3a3c3d..d235ca9 100644
 --- a/web/static/home.js
 +++ b/web/static/home.js
 @@ -1,7 +1,7 @@
@@ -200,7 +200,7 @@ index f3a3c3d..a4c38b7 100644
  
  const topMessage = document.getElementById("top-message");
  const tableMessage = document.getElementById("table-message");
-@@ -57,6 +57,51 @@ document.addEventListener("click", async (event) => {
+@@ -57,6 +57,44 @@ document.addEventListener("click", async (event) => {
    }
  });
  
@@ -227,23 +227,16 @@ index f3a3c3d..a4c38b7 100644
 +    }
 +  });
 +  const box = document.getElementById(`${form}-when`);
-+  whenPicked(calendar.date, calendar.time, () => {
-+    box.value = pickedWords(calendar.date.value, calendar.time.value);
-+  });
-+  return calendar;
-+}
-+
-+// Run "then" each time the date or the time changes, once a date is picked. A time on its own waits for its date.
-+function whenPicked(date, time, then) {
-+  for (const field of [date, time]) {
++  for (const field of [calendar.date, calendar.time]) {
 +    for (const type of ["input", "change"]) {
 +      field.addEventListener(type, () => {
-+        if (date.value) {
-+          then();
++        if (calendar.date.value) {  // a time on its own waits for its date
++          box.value = pickedWords(calendar.date.value, calendar.time.value);
 +        }
 +      });
 +    }
 +  }
++  return calendar;
 +}
 +
 +useCalendar("add");
@@ -252,7 +245,7 @@ index f3a3c3d..a4c38b7 100644
  // The Edit box. An Edit button opens it filled in with that deadline.
  const editDialog = document.getElementById("edit-dialog");
  const editForm = document.getElementById("edit-form");
-@@ -72,6 +117,13 @@ document.addEventListener("click", (event) => {
+@@ -72,6 +110,13 @@ document.addEventListener("click", (event) => {
    editForm.elements.new_title.value = editing.title;
    editForm.elements.due_date.value = editing.due;
    editForm.elements.subject.value = editing.subject;
@@ -266,7 +259,7 @@ index f3a3c3d..a4c38b7 100644
    show(editMessage, {status: "", message: ""});
    editDialog.showModal();
  });
-@@ -341,9 +393,11 @@ const pasteText = document.getElementById("paste-text");
+@@ -341,9 +386,11 @@ const pasteText = document.getElementById("paste-text");
  const pasteAdd = document.getElementById("paste-add");
  const pasteMessage = document.getElementById("paste-message");
  const pasteRows = document.getElementById("paste-rows");
@@ -278,7 +271,7 @@ index f3a3c3d..a4c38b7 100644
  function showRows(rows) {
    pasteRows.replaceChildren(
      ...rows.map((row) => {
-@@ -354,11 +408,69 @@ function showRows(rows) {
+@@ -354,11 +401,76 @@ function showRows(rows) {
        if (row.message) {
          item.append(element("span", row.message, "row-note"));
        }
@@ -322,6 +315,13 @@ index f3a3c3d..a4c38b7 100644
 +  });
 +  const calendar = element("div", "", "calendar row-calendar");
 +  calendar.append(labelled(date, "Date", "", row.title), labelled(time, "Time", "(optional)", row.title), use);
++  // Enter in the Date or Time field means Use this date, not Check the list, which would lose the picked date
++  calendar.addEventListener("keydown", (event) => {
++    if (event.key === "Enter" && event.target !== use) {
++      event.preventDefault();
++      use.click();
++    }
++  });
 +  return calendar;
 +}
 +
@@ -348,15 +348,29 @@ index f3a3c3d..a4c38b7 100644
  async function sendPaste(save) {
    const result = await answer(await post("/groot/api/paste", {text: pasteText.value, save}));
    show(pasteMessage, result);
-@@ -366,28 +478,40 @@ async function sendPaste(save) {
+@@ -366,28 +478,46 @@ async function sendPaste(save) {
    return result;
  }
  
 +// Check the list without saving anything, and show Add these when a line is ready
 +async function checkPaste() {
++  const sent = pasteText.value;
 +  const result = await sendPaste(false);
 +  pasteLines = result.rows || [];
 +  pasteAdd.hidden = !pasteLines.some((row) => row.ok);
++  if (pasteText.value !== sent) {
++    forgetLines();  // the box changed while Groot was checking it
++  }
++}
++
++// After any change to the list, it has to be checked again before adding. The lines' calendars
++// go until then too, since each one belongs to a line as it was checked.
++function forgetLines() {
++  pasteAdd.hidden = true;
++  pasteLines = [];
++  for (const calendar of pasteRows.querySelectorAll(".row-calendar")) {
++    calendar.remove();
++  }
 +}
 +
  pasteForm.addEventListener("submit", async (event) => {
@@ -371,15 +385,10 @@ index f3a3c3d..a4c38b7 100644
  });
  
 -// After any change to the list, it has to be checked again before adding
-+// After any change to the list, it has to be checked again before adding. The lines' calendars
-+// go until then too, since each one belongs to a line as it was checked.
- pasteText.addEventListener("input", () => {
-   pasteAdd.hidden = true;
-+  pasteLines = [];
-+  for (const calendar of pasteRows.querySelectorAll(".row-calendar")) {
-+    calendar.remove();
-+  }
- });
+-pasteText.addEventListener("input", () => {
+-  pasteAdd.hidden = true;
+-});
++pasteText.addEventListener("input", forgetLines);
  
  pasteAdd.addEventListener("click", async () => {
    pasteAdd.disabled = true;
