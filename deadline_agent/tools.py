@@ -284,6 +284,18 @@ def _friendly(moment: datetime) -> str:
 # They raise ValueError with a message that is safe to show the student.
 
 
+# A typed year more than this many years ahead is refused (see _next_date)
+MAX_YEARS_AHEAD = 5
+
+
+class DateProblem(ValueError):
+    """The words are a date, but one that cannot be right: it has passed, its day name does not match it, or its year looks like a time.
+
+    Any other ValueError means the words are not a date Groot knows. "Add many
+    at once" needs the difference to tell where a date ends (see _split in paste.py).
+    """
+
+
 def _number(word: str) -> int:
     """'3' -> 3, and 'a' or 'an' -> 1 (as in 'in a week')."""
     return 1 if word in ("a", "an") else int(word)
@@ -348,12 +360,21 @@ def _real_date(year: int, month: int, day: int) -> date:
 def _next_date(day: int, month: int, year_text, today: date) -> date:
     """The date for a day and month like "20 nov" or "20/11", with or without a year.
 
-    A year the student typed is always used. With no year, it is the next
+    A year the student typed is always used, unless it is before 2000 or
+    more than MAX_YEARS_AHEAD ahead. That is most likely a 24-hour time, the
+    way many outlines write 11:59 PM: "20 nov 2359". With no year, it is the next
     time that date comes round: this year, or next year if this year's has
     already passed. So in November, "20 jan" means 20 January next year.
     """
     if year_text:
-        return _real_date(int(year_text), month, day)
+        year = int(year_text)
+        if year < 2000 or year > today.year + MAX_YEARS_AHEAD:
+            hours, minutes = divmod(year, 100)
+            if hours < 24 and minutes < 60:
+                time = f"{hours % 12 or 12}:{minutes:02d}{'am' if hours < 12 else 'pm'}"
+                raise DateProblem(f"Groot can't use {year_text} as the year. If it's the time {time}, write it like that.")
+            raise DateProblem(f"Groot can't use {year_text} as the year. Please check the date.")
+        return _real_date(year, month, day)
     year = today.year
     if (month, day) < (today.month, today.day):
         year += 1  # this year's has already passed
@@ -397,6 +418,17 @@ def _read_day(text: str, today: date):
     match = re.fullmatch(r"([0-9]{1,2})/([0-9]{1,2})(?:/([0-9]{4}))?", text)
     if match:
         return _next_date(int(match[1]), int(match[2]), match[3], today)
+
+    # "fri 20 nov" or "friday 20/11/2026", the way most outlines write it. The day name must match
+    # the date: if it does not, one of them is a typo or the outline is an old one, so Groot says so.
+    match = re.fullmatch(r"([a-z]+) ([0-9].*)", text)
+    if match and match[1] in WEEKDAYS:
+        day = _read_day(match[2], today)
+        if day is not None and day.weekday() != WEEKDAYS[match[1]]:
+            real_day, _, shown = _friendly_day(day).partition(" ")
+            typed_day = WEEKDAY_NAMES[WEEKDAYS[match[1]]].title()
+            raise DateProblem(f"{shown} is a {real_day}, not a {typed_day}. Please check the day and the date.")
+        return day
 
     return None
 
@@ -560,6 +592,8 @@ def _read_week(text: str, today: date):
     if match["before"] and match["after"]:
         raise ValueError(f"Give the day once, like 'friday week 7'. {DATE_EXAMPLES}")
     day_word = match["before"] or match["after"]
+    if day_word not in WEEKDAYS and day_word and day_word.endswith("s") and day_word[:-1] in WEEKDAYS:
+        day_word = day_word[:-1]  # "mondays week 2", the way a list of weekly labs often says it
     if day_word is not None and day_word not in WEEKDAYS:
         raise ValueError(f"'{day_word}' is not a day of the week. Try something like 'friday week 7'.")
     session = _chosen_session()
@@ -684,7 +718,7 @@ def _understand_due_date(phrase: str, now: datetime) -> str:
         message = f"'{text}' would be {_friendly(due)}, which is already in the past. Please check the date and time."
         if _is_week_words(text):
             message += ' To plan ahead, choose your next session under "Your university" on the home page.'
-        raise ValueError(message)
+        raise DateProblem(message)
     return saved
 
 

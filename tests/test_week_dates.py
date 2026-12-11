@@ -69,6 +69,7 @@ def saved(due_date):
         ("thurs week 13 9am", "2027-04-15 09:00"),
         ("sunday week 13 11:59pm", "2027-04-18 23:59"),
         ("sun wk9", "2027-03-21"),
+        ("mondays week 2 12:00 pm", "2027-01-18 12:00"),  # how chatbots often list weekly labs
     ],
 )
 def test_week_words_give_the_right_nus_date(words, expected):
