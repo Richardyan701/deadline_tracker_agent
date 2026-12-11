@@ -152,4 +152,11 @@ def test_the_website_fetches_its_files_at_once_shows_saved_deadlines_while_loadi
 
 def test_the_iphone_tip_says_to_add_groot_to_the_home_screen_before_adding_deadlines():
     page = (ROOT / "website" / "index.html").read_text(encoding="utf-8")
-    assert "Add Groot to your Home Screen <strong>before</strong> adding deadlines" in page
+    assert "Put Groot on your Home Screen <strong>first</strong>" in page
+    assert "it may be behind <strong>•••</strong>" in page  # where Safari on iOS 26 keeps Share
+    assert "choose <strong>Allow Paste</strong>" in page  # the iPhone highlights "Don't Allow Paste" instead
+    # Offered only once there is something to copy, and never inside a social app
+    assert '<button type="button" id="install-copy" class="secondary" hidden>' in page
+    code = (ROOT / "website" / "app.js").read_text(encoding="utf-8")
+    assert 'seen === "yes" || inAppName() !== "";' in code
+    assert 'document.getElementById("install-copy").hidden = count === 0;' in code
