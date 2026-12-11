@@ -29,6 +29,14 @@ def order(html: str, *markers: str) -> list[int]:
     return [html.index(marker) for marker in markers]
 
 
+def test_the_website_points_to_the_prompt_under_add_a_deadline():
+    # The website cannot read outlines, so this opens "Add many at once", where the prompt for an AI chatbot is
+    html = pages.home_body(NO_REMINDERS, [], NOW, [], website=True)
+    assert '<a href="#paste-box" id="outline-link">Let an AI chatbot list every deadline in it</a>' in html
+    assert html.index('id="add-heading"') < html.index('id="outline-link"') < html.index('id="add-form"')
+    assert 'id="copy-prompt-button"' in html
+
+
 def test_a_first_visit_starts_with_the_university_then_the_add_form():
     html = pages.home_body(NO_REMINDERS, [], NOW, [], website=True)
     places = order(html, 'id="university-heading"', 'id="add-heading"', 'id="due-soon-heading"', 'id="reminders-heading"')

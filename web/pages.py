@@ -10,7 +10,7 @@ from datetime import datetime, timedelta
 from html import escape
 from urllib.parse import quote, urlencode
 
-from deadline_agent import calendars, model_choice, region, tools
+from deadline_agent import calendars, model_choice, paste, region, tools
 
 # Opens ADK's chat with Groot already chosen
 CHAT_PATH = "/dev-ui/?app=deadline_agent"
@@ -69,9 +69,24 @@ def add_form() -> str:
 </form>"""
 
 
-# "Add many at once": paste a list, check how Groot reads each line, then add them (see paste.py)
-PASTE_BOX = """<details id="paste-box" class="paste-box">
+# "Add many at once": paste a list, check how Groot reads each line, then add them (see paste.py).
+# Groot's website has no AI, so it hands over a prompt instead: any AI chatbot the student already
+# uses can turn their outline into the list. home.js copies the text under "See the prompt".
+PASTE_BOX = f"""<details id="paste-box" class="paste-box">
 <summary>Add many at once</summary>
+<div class="ask-ai">
+<p><strong>Got a subject outline?</strong> An AI chatbot can write the list for you:</p>
+<ol>
+<li><button type="button" id="copy-prompt-button" class="secondary">Copy this prompt</button></li>
+<li>Paste it into an AI chatbot like ChatGPT or Gemini, and add your outline.</li>
+<li>Paste the chatbot's answer in the box below.</li>
+</ol>
+<p id="copy-prompt-message" class="message" role="status"></p>
+<p class="hint">Chatbots can get dates wrong, so check each one. Never send private details like your student ID.</p>
+<details id="prompt-box" class="more"><summary>See the prompt</summary>
+<pre id="prompt-text">{escape(paste.PROMPT, quote=False)}</pre>
+</details>
+</div>
 <form id="paste-form">
 <label for="paste-text">One deadline per line: the title, when it's due, and the subject if you like.</label>
 <textarea id="paste-text" name="text" rows="6" spellcheck="false" aria-describedby="paste-hint"></textarea>
@@ -255,6 +270,13 @@ WEBSITE_SECTION = """<section aria-labelledby="browser-heading">
 <p id="browser-message" class="message" role="status"></p>
 </section>"""
 
+# On the website, which cannot read outlines itself, a line under "Add a deadline" that opens "Add many at
+# once" (home.js), where the prompt is. Nothing else on the page leads there.
+OUTLINE_LINK = (
+    '<p class="hint">Got a subject outline? '
+    '<a href="#paste-box" id="outline-link">Let an AI chatbot list every deadline in it</a>.</p>'
+)
+
 # The website's sample semester, right under the university picker it needs. site/app.js gives the buttons their actions.
 SAMPLE_ACTIONS = """<div class="actions">
 <button type="button" id="sample-button" class="secondary">Try a sample semester</button>
@@ -428,6 +450,7 @@ def main_sections(reminders: dict, deadlines: list[dict], now: datetime, website
 </section>"""
     add = f"""<section aria-labelledby="add-heading">
 <h2 id="add-heading">Add a deadline</h2>
+{OUTLINE_LINK if website else ""}
 {add_form()}
 {PASTE_BOX}
 </section>"""

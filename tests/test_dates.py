@@ -330,7 +330,6 @@ def test_later_today_is_fine(monkeypatch, phrase, expected):
         "next week",
         "soon",
         "the day after tomorrow",
-        "fri 20 nov",
         "nov 20",
         "20/11/26",  # two-digit year
         "20-11-2026",
@@ -384,6 +383,58 @@ def test_morning_or_evening_question(monkeypatch):
     result = add_at(monkeypatch, THURSDAY, "friday 5:30")
 
     assert "am or pm" in result["message"]
+
+
+# ---------- a day name with the date, the way most outlines write it ----------
+
+
+@pytest.mark.parametrize(
+    "phrase, expected",
+    [
+        ("fri 20 nov", "2026-11-20"),
+        ("friday 20 nov 5pm", "2026-11-20 17:00"),
+        ("Friday, 20 November 2026", "2026-11-20"),
+        ("fri 20th nov 5pm", "2026-11-20 17:00"),
+        ("fri 20/11/2026", "2026-11-20"),
+        ("sun 2 may 2027 11:59pm", "2027-05-02 23:59"),
+    ],
+)
+def test_a_day_name_before_the_date(monkeypatch, phrase, expected):
+    assert saved_date(monkeypatch, THURSDAY, phrase) == expected
+
+
+def test_a_day_name_that_does_not_match_the_date_is_refused(monkeypatch, deadlines_file):
+    result = add_at(monkeypatch, THURSDAY, "sat 20 nov")
+
+    assert result == {"status": "error", "message": "20 Nov 2026 is a Friday, not a Saturday. Please check the day and the date."}
+    assert not deadlines_file.exists()
+
+
+# ---------- a year that is really a time ----------
+
+
+@pytest.mark.parametrize(
+    "phrase, message",
+    [
+        # Singapore's outlines write 11:59 PM as 2359, which used to be saved as the year 2359
+        ("20 nov 2359", "Groot can't use 2359 as the year. If it's the time 11:59pm, write it like that."),
+        ("20/11/1830", "Groot can't use 1830 as the year. If it's the time 6:30pm, write it like that."),
+        ("20 nov 0900", "Groot can't use 0900 as the year. If it's the time 9:00am, write it like that."),
+        ("20 nov 2099", "Groot can't use 2099 as the year. Please check the date."),  # 20:99 is not a time
+    ],
+)
+def test_a_year_that_looks_like_a_time_is_refused(monkeypatch, phrase, message, deadlines_file):
+    assert add_at(monkeypatch, THURSDAY, phrase) == {"status": "error", "message": message}
+    assert not deadlines_file.exists()
+
+
+def test_a_year_up_to_five_years_ahead_is_used(monkeypatch):
+    assert tools.MAX_YEARS_AHEAD == 5
+    assert saved_date(monkeypatch, THURSDAY, "20 nov 2031") == "2031-11-20"
+
+
+def test_a_recent_past_year_still_says_it_has_passed(monkeypatch):
+    assert "already in the past" in add_at(monkeypatch, THURSDAY, "1 nov 2019")["message"]
 
 
 # ---------- the success message echoes the date ----------

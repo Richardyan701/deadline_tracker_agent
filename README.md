@@ -24,7 +24,7 @@ Hello, I'm Richard, a first-year Artificial Intelligence student at UTS in Sydne
 - **Understands plain English dates** like "next friday 5pm", "in 3 days" or "20/11". The date maths is done by tested Python code, not guessed by the AI.
 - **Understands week numbers too, with no AI.** Pick your university and session once, then type "friday week 7 5pm". Groot skips the breaks with no week number, shows which week it is now, and warns you about public holidays and recess weeks.
 - **Reminds you** of anything overdue or due soon, and **warns you about clashes** when deadlines bunch up. Your calendar app pops up reminders at the times you pick, like 1 day, 5 hours and 30 minutes before.
-- **Adds many deadlines at once** from a pasted list, one per line, with no AI.
+- **Adds many deadlines at once** from a pasted list, one per line. Got a subject outline? Copy Groot's prompt into any AI chatbot, then paste its answer back. Groot itself uses no AI for this.
 - **Works out the mark you need** on the rest of a subject to get a Pass, Credit, Distinction or High Distinction.
 - **Feeds the calendar you already use.** One click exports your deadlines to Google Calendar, Outlook or your phone. It also imports your Canvas calendar (UTS, USyd and NUS) and your UTS timetable.
 - **Has a home page that uses no AI**, plus a chat with Groot.
@@ -74,7 +74,7 @@ Measured with the real Gemini model, not just claimed:
 | **Reading 5 real UTS outlines** | **28 of 28 assessments found** with Flash-Lite, none invented, every weight right; 1 exam's timing misread |
 | **Reading 1 real outline each from UNSW, USyd and Macquarie** | Every assessment, weight and week read correctly |
 | **69 realistic student messages** (dates, listing, editing, marking done, off-topic, prompt-injection attempts) | **68 of 69 passed** with Flash-Lite. Gemini 3.5 Flash passed all 63 of the earlier cases |
-| **Automated tests** | About 2,800, run on Python 3.11, 3.13 and 3.14 on every change |
+| **Automated tests** | About 2,900, run on Python 3.11, 3.13 and 3.14 on every change |
 
 Gemini does not answer the same way every time, and these are small samples, so read them as "no failures in these runs", not "it never fails". The weak spot: one final exam held in the week 12 tutorial was read as plain "week 12", so check exam dates in the review table. (Gemini 3.5 Flash instead missed two items in outline 31265.) Full tables are in the [reference](docs/reference.md#results-so-far).
 
@@ -145,7 +145,7 @@ I designed and directed Groot. I decided what it should do and what it must neve
 
 Much of the code was written by Claude, Anthropic's AI, in Claude Code, working to my instructions. To make sure it works, not just looks right:
 
-- **Every change has to pass about 2,800 automated tests**, which GitHub runs before anything can be merged.
+- **Every change has to pass about 2,900 automated tests**, which GitHub runs before anything can be merged.
 - **The parts that use AI were also tried live with the real model**, for example on real outlines from UNSW, USyd and Macquarie.
 - **The evaluations above measure how accurate the AI parts are**, mistakes included.
 
