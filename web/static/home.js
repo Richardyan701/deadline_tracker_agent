@@ -1,7 +1,7 @@
 // Agent Groot's home page: mark done, edit, delete, add a deadline, enter marks and export to a calendar.
 // Each button calls Groot's JSON API, which runs the same tools as the chat.
 // Then the server draws the lists again, so they always match the deadlines file.
-import {answer, element, post, show, showOffline} from "./common.js";
+import {answer, element, pickedWords, post, show, showOffline} from "./common.js";
 
 const topMessage = document.getElementById("top-message");
 const tableMessage = document.getElementById("table-message");
@@ -57,6 +57,44 @@ document.addEventListener("click", async (event) => {
   }
 });
 
+// The calendar button beside each "When" box shows a date and a time field. A phone opens its own
+// calendar and time wheel for them. Each time either one changes, the picked date goes into the box.
+function useCalendar(form) {
+  const calendar = {
+    panel: document.getElementById(`${form}-calendar`),
+    button: document.querySelector(`[aria-controls="${form}-calendar"]`),
+    date: document.getElementById(`${form}-date`),
+    time: document.getElementById(`${form}-time`),
+  };
+  calendar.button.addEventListener("click", () => {
+    const opening = calendar.panel.hidden;
+    calendar.panel.hidden = !opening;
+    calendar.button.setAttribute("aria-expanded", String(opening));
+    if (opening) {
+      calendar.date.focus();
+      try {
+        calendar.date.showPicker();  // the calendar pops up straight away where the browser allows it
+      } catch {
+        // elsewhere the date field is there to tap
+      }
+    }
+  });
+  const box = document.getElementById(`${form}-when`);
+  for (const field of [calendar.date, calendar.time]) {
+    for (const type of ["input", "change"]) {
+      field.addEventListener(type, () => {
+        if (calendar.date.value) {  // a time on its own waits for its date
+          box.value = pickedWords(calendar.date.value, calendar.time.value);
+        }
+      });
+    }
+  }
+  return calendar;
+}
+
+useCalendar("add");
+const editCalendar = useCalendar("edit");
+
 // The Edit box. An Edit button opens it filled in with that deadline.
 const editDialog = document.getElementById("edit-dialog");
 const editForm = document.getElementById("edit-form");
@@ -72,6 +110,13 @@ document.addEventListener("click", (event) => {
   editForm.elements.new_title.value = editing.title;
   editForm.elements.due_date.value = editing.due;
   editForm.elements.subject.value = editing.subject;
+  // Its calendar starts closed, at the deadline's own date and time, saved like "2027-11-20 17:00".
+  // A date or time field ignores anything else, so a date with no time leaves the time empty.
+  const [day, clock = ""] = editing.due.split(" ");
+  editCalendar.date.value = day;
+  editCalendar.time.value = clock;
+  editCalendar.panel.hidden = true;
+  editCalendar.button.setAttribute("aria-expanded", "false");
   show(editMessage, {status: "", message: ""});
   editDialog.showModal();
 });
@@ -341,9 +386,11 @@ const pasteText = document.getElementById("paste-text");
 const pasteAdd = document.getElementById("paste-add");
 const pasteMessage = document.getElementById("paste-message");
 const pasteRows = document.getElementById("paste-rows");
+let pasteLines = [];  // the checked lines the box holds now, in order, so a picked date can go into its own line
 
 // One list item per line, built with textContent, so nothing pasted can turn into HTML.
 // A line that can be added but whose note says to check its date stands out ("doubt").
+// A line that can't be added because of its date, like a chatbot's "no date", gets a calendar.
 function showRows(rows) {
   pasteRows.replaceChildren(
     ...rows.map((row) => {
@@ -354,9 +401,74 @@ function showRows(rows) {
       if (row.message) {
         item.append(element("span", row.message, "row-note"));
       }
+      if (!row.ok && row.title && !row.due) {
+        item.append(rowCalendar(row));
+      }
       return item;
     }),
   );
+}
+
+// A Date and a Time field for one line, and a button that puts the picked date into that line and checks the list again
+function rowCalendar(row) {
+  const date = Object.assign(document.createElement("input"), {type: "date", id: `row-date-${row.line}`});
+  const time = Object.assign(document.createElement("input"), {type: "time", id: `row-time-${row.line}`});
+  const use = element("button", "Use this date", "secondary");
+  use.type = "button";
+  use.disabled = true;  // until a date is picked
+  use.append(element("span", `: ${row.title}`, "visually-hidden"));
+  for (const field of [date, time]) {
+    for (const type of ["input", "change"]) {
+      field.addEventListener(type, () => {
+        use.disabled = !date.value;
+      });
+    }
+  }
+  use.addEventListener("click", async () => {
+    if (!pasteLines.includes(row)) {
+      return;  // the box has changed since this line was checked
+    }
+    const words = pickedWords(date.value, time.value);
+    pasteText.value = pasteLines.map((line) => (line === row ? lineWith(row, words) : line.text)).join("\n");
+    try {
+      await checkPaste();
+      // On to the next line still to pick a date for, or to Add these when none is left
+      const next = pasteRows.querySelector(".row-calendar input");
+      (next || (pasteAdd.hidden ? null : pasteAdd))?.focus();
+    } catch {
+      showOffline(pasteMessage);
+    }
+  });
+  const calendar = element("div", "", "calendar row-calendar");
+  calendar.append(labelled(date, "Date", "", row.title), labelled(time, "Time", "(optional)", row.title), use);
+  // Enter in the Date or Time field means Use this date, not Check the list, which would lose the picked date
+  calendar.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && event.target !== use) {
+      event.preventDefault();
+      use.click();
+    }
+  });
+  return calendar;
+}
+
+// A field with its label above it. Hidden words name the line, for a screen reader going down the list.
+function labelled(field, text, optional, title) {
+  const label = element("label", text);
+  label.htmlFor = field.id;
+  if (optional) {
+    label.append(" ", element("span", optional, "optional"));
+  }
+  label.append(element("span", ` for ${title}`, "visually-hidden"));
+  const box = document.createElement("div");
+  box.append(label, field);
+  return box;
+}
+
+// The line again, with the picked date in place of the old one. A title or subject with a | in it
+// came from a line split at tabs, so a tab keeps it whole.
+function lineWith(row, words) {
+  const separator = `${row.title}${row.subject}`.includes("|") ? "\t" : " | ";
+  return [row.title, words, row.subject].filter(Boolean).join(separator);
 }
 
 async function sendPaste(save) {
@@ -366,28 +478,46 @@ async function sendPaste(save) {
   return result;
 }
 
+// Check the list without saving anything, and show Add these when a line is ready
+async function checkPaste() {
+  const sent = pasteText.value;
+  const result = await sendPaste(false);
+  pasteLines = result.rows || [];
+  pasteAdd.hidden = !pasteLines.some((row) => row.ok);
+  if (pasteText.value !== sent) {
+    forgetLines();  // the box changed while Groot was checking it
+  }
+}
+
+// After any change to the list, it has to be checked again before adding. The lines' calendars
+// go until then too, since each one belongs to a line as it was checked.
+function forgetLines() {
+  pasteAdd.hidden = true;
+  pasteLines = [];
+  for (const calendar of pasteRows.querySelectorAll(".row-calendar")) {
+    calendar.remove();
+  }
+}
+
 pasteForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   try {
-    const result = await sendPaste(false);
-    pasteAdd.hidden = !(result.rows || []).some((row) => row.ok);
+    await checkPaste();
   } catch {
     showOffline(pasteMessage);
   }
 });
 
-// After any change to the list, it has to be checked again before adding
-pasteText.addEventListener("input", () => {
-  pasteAdd.hidden = true;
-});
+pasteText.addEventListener("input", forgetLines);
 
 pasteAdd.addEventListener("click", async () => {
   pasteAdd.disabled = true;
   try {
     const result = await sendPaste(true);
+    pasteLines = (result.rows || []).filter((row) => !row.ok);
     if ((result.rows || []).length) {
       // Keep only the lines still to fix (like a chatbot's "no date" lines), so checking again skips the added ones
-      pasteText.value = result.rows.filter((row) => !row.ok).map((row) => row.text).join("\n");
+      pasteText.value = pasteLines.map((row) => row.text).join("\n");
     }
     pasteAdd.hidden = true;
     await refreshLists();

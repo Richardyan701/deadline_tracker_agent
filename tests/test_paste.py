@@ -134,7 +134,7 @@ def test_the_prompts_examples_are_understood():
 def test_no_date_asks_the_student_to_look_it_up():
     [row] = paste.check("BIO1001 Final exam | No date | Biology")["rows"]
     assert (row["title"], row["subject"], row["ok"]) == ("BIO1001 Final exam", "Biology", False)
-    assert row["message"] == "The outline gives no date. Look it up, then type it in the box instead of 'no date'."
+    assert row["message"] == "The outline gives no date. Look it up, then pick it below or type it in the box instead of 'no date'."
 
 
 def test_a_code_block_or_a_whole_copied_chat_gives_only_the_answer():
@@ -279,7 +279,7 @@ def test_the_page_has_the_paste_box(client):
 
 def test_the_paste_box_shows_the_prompt_to_copy(client):
     page = client.get("/groot").text
-    box = page[page.index('<details id="paste-box"'):page.index('<form id="paste-form">')]
+    box = page[page.index('<details id="paste-box"'):page.index('<form id="paste-form" novalidate>')]
     assert '<button type="button" id="copy-prompt-button" class="secondary">Copy this prompt</button>' in box
     assert '<p id="copy-prompt-message" class="message" role="status"></p>' in box
     shown = re.search(r'<pre id="prompt-text">(.*?)</pre>', box, re.S)[1]
