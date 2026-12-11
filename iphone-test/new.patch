@@ -1,83 +1,499 @@
+diff --git a/deadline_agent/paste.py b/deadline_agent/paste.py
+index 5286548..684a822 100644
+--- a/deadline_agent/paste.py
++++ b/deadline_agent/paste.py
+@@ -10,6 +10,8 @@ likes, for example:
+ Columns copied from a spreadsheet (which arrive separated by tabs) work too,
+ and bullets or numbers at the start of a line are ignored. No AI is used:
+ each date goes through the same rules as adding one deadline (tools.py).
++A student who has an outline can ask any AI chatbot to write the list, with
++PROMPT, and paste its answer here.
+ 
+ check() shows how every line was understood, and nothing is saved until
+ add() is called with the same text. Only the Python standard library is
+@@ -18,7 +20,7 @@ used, so this also runs on Groot's website (web/browser.py).
+ 
+ import re
+ 
+-from . import tools
++from . import calendars, tools
+ 
+ MAX_LINES = 100  # a whole semester fits easily
+ MAX_LINE_LENGTH = 300
+@@ -37,16 +39,71 @@ NO_SPLIT = (
+     "Groot couldn't tell where the title ends. Put a comma between the title and the date, like 'Quiz 1, friday 5pm'."
+ )
+ 
++# What "Copy this prompt" copies (PASTE_BOX in web/pages.py). The student gives it to an AI chatbot with their
++# outline, then pastes the answer into "Add many at once".
++# - Every assessment stays in the list, even one with no date. Many outlines leave the dates to Canvas (22 of the
++#   28 assessments in eval/'s five UTS outlines have no date or week), and one left out would look like it does not
++#   exist. check() then says what each line still needs.
++# - The chatbot never turns a week into a date. Groot does that, because it knows each university's breaks.
++# - Each title starts with the subject code, like an imported one, because two subjects can both have a "Quiz 1".
++# - A part marked on its own gets its own line: without rule 6, gemini-3.6-flash and 3.8-flash merged 31265's
++#   draft (5%) into its final report (20%), so the draft's deadline would be missed.
++# - A code block keeps one deadline per line, and most chatbots put a Copy button on it.
++PROMPT = """\
++Read the subject outline I've added and list every assessment in it, so I can paste the list into my deadline tracker.
++
++Put the list in one code block, one assessment per line: title | when it's due | subject name. Like this:
++
++ABC123 Quiz 1 | friday week 3 5pm | Biology
++ABC123 Essay | 20 nov 2027 11:59pm | Biology
++ABC123 Lab test | week 10 | Biology
++ABC123 Final exam | no date | Biology
++
++Rules:
++1. List every assessment, even one with no date. Start each title with the subject code, keep it short, and make every title different.
++2. If the outline gives a date, write it like 20 nov 2027. If it gives a week instead, keep the week number, like thursday week 10 2pm. Never write a day without its week or date, and never work out a date yourself.
++3. Write times like 5pm or 11:59pm. Leave out a time the outline doesn't give.
++4. If it gives a week but no day, write only the week, like week 10. If it gives no date or week, or only something like "exam period", "end of semester" or "ongoing", write no date.
++5. For something that repeats, like a weekly quiz, write one line for each week, like friday week 4 5pm, then friday week 5 5pm.
++6. If an assessment has parts that are marked separately, like a draft and a final version, write one line for each part.
++7. Use only what the outline says. Never guess a day, a week or a time.
++8. If I haven't added an outline, ask me for it."""
++
++# What PROMPT tells the chatbot to write when the outline does not say when something is due
++NO_DATE = "no date"
++NO_DATE_HELP = "The outline gives no date. Look it up, then type it in the box instead of 'no date'."
++
++# In the note of every line that can be added but looks wrong. tools._week_note uses the same words.
++CHECK_THIS_DATE = "check this date"
++
++NOTHING_PASTED = "Paste your deadlines first, one per line."
++
++# The prompt itself pasted here instead of the chatbot's answer
++ONLY_THE_PROMPT = "That's the prompt. Paste it into an AI chatbot with your outline, then paste the chatbot's answer here."
++
++
++def _tidy(line: str) -> str:
++    """The line without its bullet or number, or the | at each end of a table row."""
++    return BULLET.sub("", line).strip("| \t")
++
++
++# So a student who copies the whole chat never adds the prompt's made-up examples
++_PROMPT_LINES = {_tidy(line) for line in PROMPT.splitlines()}
++
+ 
+ def _lines(text: str) -> list[str]:
+-    """The pasted lines with their bullets taken off, leaving out empty ones."""
+-    lines = (BULLET.sub("", line).strip() for line in text.splitlines())
+-    return [line for line in lines if line]
++    """The pasted lines, tidied. It leaves out the lines of a copied chat that are not deadlines: PROMPT's own
++    lines, the ``` marks around a code block, and any line with no letters or numbers, like a table's |---|---|."""
++    lines = (_tidy(line) for line in text.splitlines())
++    return [line for line in lines if re.search(r"\w", line) and not line.startswith("```") and line not in _PROMPT_LINES]
+ 
+ 
+-def _works(when: str, now) -> bool:
++def _is_a_date(when: str, now) -> bool:
++    """True if Groot knows these words as a date, even one with a problem, so the row can say what the problem is."""
+     try:
+         tools._understand_due_date(when, now)
++    except tools.DateProblem:
++        return True
+     except ValueError:
+         return False
+     return True
+@@ -56,9 +113,9 @@ def _split(line: str, now) -> tuple[str, str, str] | None:
+     """The title, the date words and the subject in one line, or None if Groot cannot tell them apart.
+ 
+     A date can contain the separator too, like "20 nov, 5pm", so after the
+-    title Groot takes the longest run of parts that is a date that works,
+-    and what is left is the subject. If no run works, the first part is the
+-    date, so the row shows that date's problem.
++    title Groot takes the longest run of parts that is a date, and what is
++    left is the subject. If no run is a date, the first part is taken as
++    one, so the row says what is wrong with it.
+     """
+     for separator in SEPARATORS:
+         if separator in line:
+@@ -68,7 +125,7 @@ def _split(line: str, now) -> tuple[str, str, str] | None:
+                 return None
+             for count in range(len(rest), 0, -1):
+                 when = " ".join(rest[:count])
+-                if _works(when, now):
++                if _is_a_date(when, now):
+                     return title, when, ", ".join(rest[count:])
+             return title, rest[0], ", ".join(rest[1:])
+     match = DUE_WORDS.fullmatch(line)
+@@ -77,16 +134,53 @@ def _split(line: str, now) -> tuple[str, str, str] | None:
+     return None
+ 
+ 
++def _date_note(when: str, saved: str, from_chatbot: bool) -> str:
++    """What to tell the student about a date that works: its week, or why it may not be the date they mean.
++
++    A chatbot can drop the week from "Thursday of week 10" or get the year
++    wrong, and the line would still be a real date. So in a chatbot's answer,
++    a date with only a day or a time in it, or outside the chosen session,
++    is pointed out. In a list the student typed, "friday 5pm" means what it says.
++    """
++    note = tools._week_note(when, saved).strip()
++    if note or not from_chatbot:
++        return note
++    day = tools._parse_due_date(saved)
++    words = " ".join(word for word in when.lower().replace(",", " ").split() if word not in tools.FILLER_WORDS)
++    _, words = tools._split_time(words)
++    words = words.strip()
++    if not words or words in tools.WEEKDAYS:
++        taken = f"the next {tools.WEEKDAY_NAMES[day.weekday()].title()}" if words else "today"
++        return f"There's no week or date here, so Groot used {taken}. {CHECK_THIS_DATE[0].upper()}{CHECK_THIS_DATE[1:]}."
++    session = tools._chosen_session()
++    if session is None:
++        return ""
++    where = calendars.where_is(session, day.date())
++    if calendars.is_custom(session):  # its end, after the exams, is not known
++        return f"That's before week 1 of your session, so {CHECK_THIS_DATE}." if where == "before week 1" else ""
++    name = f"{calendars.university_name(session)} {calendars.session_info(session)['name']}"
++    if where == "before week 1":
++        return f"That's before week 1 of {name}, so {CHECK_THIS_DATE}."
++    if where == "after the session":
++        return f"That's after {name} ends, so {CHECK_THIS_DATE}."
++    return ""
++
++
+ def check(text) -> dict:
+     """How each line of the pasted text would be added, without saving anything.
+ 
+     Returns "status", a "message" and "rows". Each row has the line number,
+     "title", "subject", "due" (the full date, or "" when it is not clear),
+-    "ok" (True when the line can be added) and a "message" for a line with a problem.
++    "ok" (True when the line can be added), a "message" for a line with a
++    problem or a note, and "doubt" (True when it can be added but its note
++    says to check the date).
+     """
+     if not isinstance(text, str) or not text.strip():
+-        return {"status": "error", "message": "Paste your deadlines first, one per line.", "rows": []}
++        return {"status": "error", "message": NOTHING_PASTED, "rows": []}
+     lines = _lines(text)
++    if not lines:
++        has_prompt = any(line in _PROMPT_LINES for line in map(_tidy, text.splitlines()) if line)
++        return {"status": "error", "message": ONLY_THE_PROMPT if has_prompt else NOTHING_PASTED, "rows": []}
+     if len(lines) > MAX_LINES:
+         return {"status": "error", "message": f"Paste up to {MAX_LINES} lines at a time.", "rows": []}
+ 
+@@ -96,7 +190,7 @@ def check(text) -> dict:
+     seen = set()
+     rows = []
+     for number, line in enumerate(lines, 1):
+-        row = {"line": number, "text": line, "title": "", "subject": "", "due": "", "ok": False, "message": ""}
++        row = {"line": number, "text": line, "title": "", "subject": "", "due": "", "ok": False, "message": "", "doubt": False}
+         rows.append(row)
+         if len(line) > MAX_LINE_LENGTH:
+             row["message"] = f"This line is longer than {MAX_LINE_LENGTH} characters."
+@@ -106,6 +200,9 @@ def check(text) -> dict:
+             row["message"] = NO_SPLIT
+             continue
+         row["title"], when, row["subject"] = parts
++        if when.lower() == NO_DATE:
++            row["message"] = NO_DATE_HELP
++            continue
+         try:
+             saved = tools._understand_due_date(when, now)
+         except ValueError as error:
+@@ -120,10 +217,15 @@ def check(text) -> dict:
+         else:
+             seen.add(key)
+             row["ok"] = True
+-            row["message"] = tools._week_note(when, saved).strip()  # week number, quiet week or holiday notes
++            # Its week, a quiet week, a holiday, or a date that looks wrong. PROMPT asks for | between the parts.
++            row["message"] = _date_note(when, saved, from_chatbot="|" in line)
++            row["doubt"] = CHECK_THIS_DATE in row["message"].lower()
+ 
+     ready = sum(row["ok"] for row in rows)
+-    if ready == len(rows):
++    doubts = sum(row["doubt"] for row in rows)
++    if ready == len(rows) and doubts:
++        message = f"All {tools._plural(ready, 'line')} can be added, but check the {tools._plural(doubts, 'date')} pointed out below first."
++    elif ready == len(rows):
+         message = f"All {tools._plural(ready, 'line')} look good. Check the dates, then add them."
+     elif ready:
+         message = f"{ready} of {len(rows)} lines are ready. Fix the others, or add the ready ones now."
+@@ -137,7 +239,8 @@ def add(text) -> dict:
+ 
+     The text is checked again here, so nothing that has changed since the
+     preview can slip through. Each ready line is saved with
+-    tools.add_deadline, which also refuses sensitive details.
++    tools.add_deadline, which also refuses sensitive details. A line whose
++    date check() pointed out keeps that note after it is saved.
+     """
+     checked = check(text)
+     if not checked["rows"]:
+@@ -146,9 +249,13 @@ def add(text) -> dict:
+     for row in checked["rows"]:
+         if not row["ok"]:
+             continue
++        note = row["message"]
+         result = tools.add_deadline(row["title"], _when_of(row["text"]), row["subject"])
+         row["ok"] = result["status"] == "success"
+         row["message"] = result["message"]
++        if row["ok"] and row["doubt"] and note not in row["message"]:  # a week note is in it already
++            row["message"] += f" {note}"
++        row["doubt"] = row["ok"] and row["doubt"]
+         added += row["ok"]
+     total = len(checked["rows"])
+     message = f"Added {tools._plural(added, 'deadline')}." if added == total else f"Added {added} of {total} lines."
+diff --git a/deadline_agent/tools.py b/deadline_agent/tools.py
+index c119848..409d9ce 100644
+--- a/deadline_agent/tools.py
++++ b/deadline_agent/tools.py
+@@ -284,6 +284,18 @@ def _friendly(moment: datetime) -> str:
+ # They raise ValueError with a message that is safe to show the student.
+ 
+ 
++# A typed year more than this many years from now is refused (see _next_date)
++MAX_YEARS_AWAY = 5
++
++
++class DateProblem(ValueError):
++    """The words are a date, but one that cannot be right: it has passed, its day name does not match it, or its year is too far away.
++
++    Any other ValueError means the words are not a date Groot knows. "Add many
++    at once" needs the difference to tell where a date ends (see _split in paste.py).
++    """
++
++
+ def _number(word: str) -> int:
+     """'3' -> 3, and 'a' or 'an' -> 1 (as in 'in a week')."""
+     return 1 if word in ("a", "an") else int(word)
+@@ -348,12 +360,21 @@ def _real_date(year: int, month: int, day: int) -> date:
+ def _next_date(day: int, month: int, year_text, today: date) -> date:
+     """The date for a day and month like "20 nov" or "20/11", with or without a year.
+ 
+-    A year the student typed is always used. With no year, it is the next
++    A year the student typed is always used, unless it is more than
++    MAX_YEARS_AWAY from this year. That is most likely a 24-hour time, the way
++    many outlines write 11:59 PM: "20 nov 2359". With no year, it is the next
+     time that date comes round: this year, or next year if this year's has
+     already passed. So in November, "20 jan" means 20 January next year.
+     """
+     if year_text:
+-        return _real_date(int(year_text), month, day)
++        year = int(year_text)
++        if abs(year - today.year) > MAX_YEARS_AWAY:
++            hours, minutes = divmod(year, 100)
++            if hours < 24 and minutes < 60:
++                time = f"{hours % 12 or 12}:{minutes:02d}{'am' if hours < 12 else 'pm'}"
++                raise DateProblem(f"Groot can't use {year_text} as the year. If it's the time {time}, write it like that.")
++            raise DateProblem(f"Groot can't use {year_text} as the year. Please check the date.")
++        return _real_date(year, month, day)
+     year = today.year
+     if (month, day) < (today.month, today.day):
+         year += 1  # this year's has already passed
+@@ -398,6 +419,17 @@ def _read_day(text: str, today: date):
+     if match:
+         return _next_date(int(match[1]), int(match[2]), match[3], today)
+ 
++    # "fri 20 nov" or "friday 20/11/2026", the way most outlines write it. The day name must match
++    # the date: if it does not, one of them is a typo or the outline is an old one, so Groot says so.
++    match = re.fullmatch(r"([a-z]+) ([0-9].*)", text)
++    if match and match[1] in WEEKDAYS:
++        day = _read_day(match[2], today)
++        if day is not None and day.weekday() != WEEKDAYS[match[1]]:
++            real_day, _, shown = _friendly_day(day).partition(" ")
++            typed_day = WEEKDAY_NAMES[WEEKDAYS[match[1]]].title()
++            raise DateProblem(f"{shown} is a {real_day}, not a {typed_day}. Please check the day and the date.")
++        return day
++
+     return None
+ 
+ 
+@@ -560,6 +592,8 @@ def _read_week(text: str, today: date):
+     if match["before"] and match["after"]:
+         raise ValueError(f"Give the day once, like 'friday week 7'. {DATE_EXAMPLES}")
+     day_word = match["before"] or match["after"]
++    if day_word not in WEEKDAYS and day_word and day_word.endswith("s") and day_word[:-1] in WEEKDAYS:
++        day_word = day_word[:-1]  # "mondays week 2", the way a list of weekly labs often says it
+     if day_word is not None and day_word not in WEEKDAYS:
+         raise ValueError(f"'{day_word}' is not a day of the week. Try something like 'friday week 7'.")
+     session = _chosen_session()
+@@ -684,7 +718,7 @@ def _understand_due_date(phrase: str, now: datetime) -> str:
+         message = f"'{text}' would be {_friendly(due)}, which is already in the past. Please check the date and time."
+         if _is_week_words(text):
+             message += ' To plan ahead, choose your next session under "Your university" on the home page.'
+-        raise ValueError(message)
++        raise DateProblem(message)
+     return saved
+ 
+ 
+diff --git a/web/pages.py b/web/pages.py
+index 740577a..35d9488 100644
+--- a/web/pages.py
++++ b/web/pages.py
+@@ -10,7 +10,7 @@ from datetime import datetime, timedelta
+ from html import escape
+ from urllib.parse import quote, urlencode
+ 
+-from deadline_agent import calendars, model_choice, region, tools
++from deadline_agent import calendars, model_choice, paste, region, tools
+ 
+ # Opens ADK's chat with Groot already chosen
+ CHAT_PATH = "/dev-ui/?app=deadline_agent"
+@@ -69,9 +69,24 @@ def add_form() -> str:
+ </form>"""
+ 
+ 
+-# "Add many at once": paste a list, check how Groot reads each line, then add them (see paste.py)
+-PASTE_BOX = """<details id="paste-box" class="paste-box">
++# "Add many at once": paste a list, check how Groot reads each line, then add them (see paste.py).
++# Groot's website has no AI, so it hands over a prompt instead: any AI chatbot the student already
++# uses can turn their outline into the list. home.js copies the text under "See the prompt".
++PASTE_BOX = f"""<details id="paste-box" class="paste-box">
+ <summary>Add many at once</summary>
++<div class="ask-ai">
++<p><strong>Got a subject outline?</strong> An AI chatbot can write the list for you:</p>
++<ol>
++<li><button type="button" id="copy-prompt-button" class="secondary">Copy this prompt</button></li>
++<li>Paste it into an AI chatbot like ChatGPT or Gemini, and add your outline.</li>
++<li>Paste the chatbot's answer in the box below.</li>
++</ol>
++<p id="copy-prompt-message" class="message" role="status"></p>
++<p class="hint">Chatbots can get dates wrong, so check each one. Never send private details like your student ID.</p>
++<details id="prompt-box" class="more"><summary>See the prompt</summary>
++<pre id="prompt-text">{escape(paste.PROMPT, quote=False)}</pre>
++</details>
++</div>
+ <form id="paste-form">
+ <label for="paste-text">One deadline per line: the title, when it's due, and the subject if you like.</label>
+ <textarea id="paste-text" name="text" rows="6" spellcheck="false" aria-describedby="paste-hint"></textarea>
+@@ -255,6 +270,13 @@ WEBSITE_SECTION = """<section aria-labelledby="browser-heading">
+ <p id="browser-message" class="message" role="status"></p>
+ </section>"""
+ 
++# On the website, which cannot read outlines itself, a line under "Add a deadline" that opens "Add many at
++# once" (home.js), where the prompt is. Nothing else on the page leads there.
++OUTLINE_LINK = (
++    '<p class="hint">Got a subject outline? '
++    '<a href="#paste-box" id="outline-link">Let an AI chatbot list every deadline in it</a>.</p>'
++)
++
+ # The website's sample semester, right under the university picker it needs. site/app.js gives the buttons their actions.
+ SAMPLE_ACTIONS = """<div class="actions">
+ <button type="button" id="sample-button" class="secondary">Try a sample semester</button>
+@@ -428,6 +450,7 @@ def main_sections(reminders: dict, deadlines: list[dict], now: datetime, website
+ </section>"""
+     add = f"""<section aria-labelledby="add-heading">
+ <h2 id="add-heading">Add a deadline</h2>
++{OUTLINE_LINK if website else ""}
+ {add_form()}
+ {PASTE_BOX}
+ </section>"""
 diff --git a/web/static/groot.css b/web/static/groot.css
-index 5d7ae8a..bf4d54f 100644
+index bf4d54f..97e93ff 100644
 --- a/web/static/groot.css
 +++ b/web/static/groot.css
-@@ -647,13 +647,17 @@ input[type="checkbox"] {
+@@ -802,6 +802,50 @@ label.check {
+   color: var(--bad-ink);
  }
  
- /* Lined up with the page's content: 58rem wide at most, with 1rem either side on a phone */
--#install-tip {
-+#install-tip,
-+#move-tip,
-+#inapp-tip {
-   max-width: 58rem;
-   margin: 0.75rem auto 0;
- }
- 
- @media (max-width: 60rem) {
--  #install-tip {
-+  #install-tip,
-+  #move-tip,
-+  #inapp-tip {
-     margin: 0.75rem 1rem 0;
-   }
- }
-diff --git a/website/app.js b/website/app.js
-index a364c37..246610a 100644
---- a/website/app.js
-+++ b/website/app.js
-@@ -191,6 +191,9 @@ function run(action, body = "{}") {
-   if (CHANGES.has(action) && result.status === "success" && !save()) {
-     result.message += ` But ${NOT_KEPT.charAt(0).toLowerCase()}${NOT_KEPT.slice(1)}`;
-   }
-+  if (CHANGES.has(action)) {
-+    offerCopy();
-+  }
-   return result;
- }
- 
-@@ -309,6 +312,16 @@ function setUpWebsiteButtons() {
-   });
- }
- 
-+// The iPhone tip offers to copy the deadlines only once there are some to copy
-+function offerCopy() {
-+  let count = 0;
-+  try {
-+    count = JSON.parse(local.getItem(KEYS.deadlines) || "[]").length;
-+  } catch {}
-+  document.getElementById("install-move").hidden = count === 0;
-+  document.getElementById("install-copy").hidden = count === 0;
++/* A line that can be added, but whose date may not be the one meant */
++.paste-rows li.doubt .row-note {
++  color: var(--warn-ink);
++  font-weight: 600;
 +}
 +
- // On an iPhone or iPad, suggest adding Groot to the Home Screen, where Safari does not erase its data.
- // iPads say they are Macs, so a Mac with a touch screen counts as an iPad.
- function suggestHomeScreen() {
-@@ -319,7 +332,9 @@ function suggestHomeScreen() {
-     seen = local.getItem(INSTALL_SEEN);
-   } catch {}
-   const tip = document.getElementById("install-tip");
--  tip.hidden = !apple || installed || seen === "yes";
-+  // Inside a social app there is no Add to Home Screen, and offerRealBrowser already asks to leave
-+  tip.hidden = !apple || installed || seen === "yes" || inAppName() !== "";
-+  offerCopy();
-   document.getElementById("install-ok").addEventListener("click", () => {
-     tip.hidden = true;
-     try {
-diff --git a/website/index.html b/website/index.html
-index 72d931d..cd325e2 100644
---- a/website/index.html
-+++ b/website/index.html
-@@ -24,9 +24,10 @@
- </head>
- <body>
- <div id="install-tip" class="warning time-zone-notice" role="status" hidden>
--<p>On iPhone or iPad? Add Groot to your Home Screen <strong>before</strong> adding deadlines: tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>, and use that icon. The icon keeps its own copy of your deadlines, and Safari can erase this page's after 7 days without a visit. Already added some here? Press <strong>Download backup</strong>, then <strong>Restore a backup</strong> in the icon.</p>
-+<p>Put Groot on your Home Screen <strong>first</strong>, so Safari can't erase your deadlines: tap <strong>Share</strong> (it may be behind <strong>•••</strong>), then <strong>Add to Home Screen</strong>.</p>
-+<p id="install-move" hidden>Already added some here? Copy them, then paste them in the icon.</p>
- <div class="actions">
--<button type="button" id="install-copy" class="secondary">Copy my deadlines</button>
-+<button type="button" id="install-copy" class="secondary" hidden>Copy my deadlines</button>
- <button type="button" id="install-ok" class="secondary">OK</button>
- </div>
- <p id="install-message" class="message" role="status"></p>
++/* "Copy this prompt": three steps for turning an outline into a list with any AI chatbot */
++.ask-ai {
++  margin: 0.75rem 0 1rem;
++  padding: 0.75rem 1rem;
++  border-left: 4px solid var(--green);
++  border-radius: 4px;
++  background: var(--ok-bg);
++}
++
++.ask-ai p {
++  margin: 0;
++}
++
++.ask-ai ol {
++  margin: 0.5rem 0;
++  padding-left: 1.5rem;
++}
++
++.ask-ai li {
++  margin: 0.4rem 0;
++}
++
++.ask-ai .more {
++  margin-top: 0.5rem;
++}
++
++/* The prompt keeps its lines, and wraps on a phone instead of scrolling sideways */
++#prompt-text {
++  margin: 0.5rem 0 0;
++  padding: 0.5rem 0.75rem;
++  border: 1px solid var(--line);
++  border-radius: 0.5rem;
++  background: var(--card);
++  font-size: 0.85rem;
++  white-space: pre-wrap;
++  overflow-wrap: anywhere;
++}
++
+ /* ---------- the Edit box on the home page ---------- */
+ 
+ dialog {
+diff --git a/web/static/home.js b/web/static/home.js
+index e9d6034..f3a3c3d 100644
+--- a/web/static/home.js
++++ b/web/static/home.js
+@@ -342,11 +342,12 @@ const pasteAdd = document.getElementById("paste-add");
+ const pasteMessage = document.getElementById("paste-message");
+ const pasteRows = document.getElementById("paste-rows");
+ 
+-// One list item per line, built with textContent, so nothing pasted can turn into HTML
++// One list item per line, built with textContent, so nothing pasted can turn into HTML.
++// A line that can be added but whose note says to check its date stands out ("doubt").
+ function showRows(rows) {
+   pasteRows.replaceChildren(
+     ...rows.map((row) => {
+-      const item = element("li", "", row.ok ? "ok" : "problem");
++      const item = element("li", "", row.ok ? (row.doubt ? "ok doubt" : "ok") : "problem");
+       const subject = row.subject ? ` (${row.subject})` : "";
+       const what = row.title ? `${row.title}: ${row.due || "no date yet"}${subject}` : `Line ${row.line}: ${row.text}`;
+       item.append(element("span", what, "row-what"));
+@@ -383,7 +384,11 @@ pasteText.addEventListener("input", () => {
+ pasteAdd.addEventListener("click", async () => {
+   pasteAdd.disabled = true;
+   try {
+-    await sendPaste(true);
++    const result = await sendPaste(true);
++    if ((result.rows || []).length) {
++      // Keep only the lines still to fix (like a chatbot's "no date" lines), so checking again skips the added ones
++      pasteText.value = result.rows.filter((row) => !row.ok).map((row) => row.text).join("\n");
++    }
+     pasteAdd.hidden = true;
+     await refreshLists();
+   } catch {
+@@ -393,6 +398,29 @@ pasteAdd.addEventListener("click", async () => {
+   }
+ });
+ 
++// "Copy this prompt": the prompt for an AI chatbot (PROMPT in deadline_agent/paste.py), also shown under "See the prompt"
++const copyPromptButton = document.getElementById("copy-prompt-button");
++const promptBox = document.getElementById("prompt-box");
++const promptText = document.getElementById("prompt-text");
++const copyPromptMessage = document.getElementById("copy-prompt-message");
++
++copyPromptButton.addEventListener("click", async () => {
++  try {
++    await navigator.clipboard.writeText(promptText.textContent);
++    show(copyPromptMessage, {status: "success", message: "Copied. Now paste it into an AI chatbot, and add your outline."});
++  } catch {
++    // Some in-app browsers refuse, and plain http pages have no clipboard: select it, to copy by hand
++    promptBox.open = true;
++    getSelection().selectAllChildren(promptText);
++    show(copyPromptMessage, {status: "error", message: "This browser didn't allow copying. The prompt is selected below, so copy it from there."});
++  }
++});
++
++// The website's "Let an AI chatbot list every deadline" link opens "Add many at once" as it jumps there
++document.getElementById("outline-link")?.addEventListener("click", () => {
++  document.getElementById("paste-box").open = true;
++});
++
+ // Hand a file to the browser to save, the same as clicking a download link.
+ function download(blob, name) {
+   const link = document.createElement("a");

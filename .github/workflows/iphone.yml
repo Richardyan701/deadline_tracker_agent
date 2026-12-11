@@ -33,18 +33,18 @@ jobs:
         run: |
           sudo systemsetup -settimezone Asia/Singapore || true
           xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b
-      - name: Serve the website with the tip fixes, which are not live yet
+      - name: Serve the website with the Copy this prompt button, which is not live yet
         run: |
           git apply iphone-test/new.patch
           python3 website/build.py "$RUNNER_TEMP/site"
           (cd "$RUNNER_TEMP/site" && nohup python3 -m http.server 8080 --bind 127.0.0.1 >/dev/null 2>&1 &)
-          curl -sf --retry 40 --retry-connrefused --retry-delay 1 http://localhost:8080/ | grep 'install-move'
+          curl -sf --retry 40 --retry-connrefused --retry-delay 1 http://localhost:8080/static/home.js | grep -q 'copy-prompt-button' && echo 'the new build is served'
       - name: Tap through Groot
         run: |
           set -o pipefail
           cd iphone-test
           xcodebuild test -project GrootPhone.xcodeproj -scheme GrootPhone -destination "id=$UDID" \
-            -only-testing:UITests/GrootTests/test5MoveToHomeScreen -only-testing:UITests/GrootTests/test6NewTips \
+            -only-testing:UITests/GrootTests/test7CopyPrompt \
             -resultBundlePath ../result.xcresult CODE_SIGNING_ALLOWED=NO 2>&1 | tee ../log.txt | grep -E 'RESULT|error:|Test Case|\*\* ' 
       - name: Collect the screenshots
         if: always()

@@ -178,4 +178,52 @@ final class GrootTests: XCTestCase {
         sleep(1); shot("new-3-in-app")
         say("new: in-app prompt shown: \(yes.exists), Home Screen tip also shown: \(containing(app, "it may be behind").exists)")
     }
+
+    /// "Copy this prompt", from the build that is not live yet: in Safari, then in a social app's built-in browser.
+    /// What was copied is pasted into the box the way a student would, where Groot must answer "That's the prompt".
+    func test7CopyPrompt() {
+        let build = "http://localhost:8080/"
+        open(build)
+        XCTAssertTrue(safari.buttons["Add deadline"].waitForExistence(timeout: 180))
+        copyPrompt(in: safari, name: "safari")
+        safari.terminate()
+        let app = XCUIApplication()
+        app.launchArguments = ["-mode", "strict", "-site", build]
+        app.launch()
+        let no = app.buttons["No, stay here"]
+        if no.waitForExistence(timeout: 60) { no.tap() }
+        XCTAssertTrue(app.buttons["Add deadline"].waitForExistence(timeout: 180))
+        copyPrompt(in: app, name: "in-app")
+    }
+
+    func copyPrompt(in app: XCUIApplication, name: String) {
+        let link = app.links["Let an AI chatbot list every deadline in it"].firstMatch
+        say("\(name): outline link reachable: \(reach(link, in: app))")
+        link.tap()
+        let copy = app.buttons["Copy this prompt"].firstMatch
+        say("\(name): the link opened the box: \(copy.waitForExistence(timeout: 10))")
+        _ = reach(copy, in: app)
+        sleep(1); shot("\(name)-prompt-1-box")
+        copy.tap()
+        sleep(2)
+        say("\(name): copied: \(containing(app, "Copied. Now paste it").exists), refused: \(containing(app, "allow copying").exists)")
+        shot("\(name)-prompt-2-after-copy")
+        let box = app.textViews.firstMatch
+        _ = reach(box, in: app)
+        box.tap(); sleep(1)
+        let paste = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Paste'")).firstMatch
+        if !paste.waitForExistence(timeout: 3) { box.tap(); sleep(1) }
+        if !paste.waitForExistence(timeout: 3) { box.press(forDuration: 1.2); sleep(1) }
+        say("\(name): Paste menu shown: \(paste.waitForExistence(timeout: 3))")
+        if paste.exists { paste.tap(); sleep(1) }
+        shot("\(name)-prompt-3-pasted")
+        let done = app.buttons["Done"].firstMatch
+        if done.exists && done.isHittable { done.tap(); sleep(1) }
+        let check = app.buttons["Check the list"].firstMatch
+        _ = reach(check, in: app)
+        check.tap()
+        say("\(name): Groot says it's the prompt: \(containing(app, "That's the prompt").waitForExistence(timeout: 15))")
+        shot("\(name)-prompt-4-checked")
+        tree("\(name)-prompt", app)
+    }
 }
