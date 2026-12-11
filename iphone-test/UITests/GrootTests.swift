@@ -226,4 +226,72 @@ final class GrootTests: XCTestCase {
         shot("\(name)-prompt-4-checked")
         tree("\(name)-prompt", app)
     }
+
+    // The calendar button beside "When is it due?": does the iPhone open its own calendar and time
+    // wheel, and does the picked date reach the box?
+    func test8Calendar() {
+        open("http://localhost:8080/")
+        XCTAssertTrue(safari.buttons["Add deadline"].waitForExistence(timeout: 180))
+        let title = safari.webViews.textFields["Title"].firstMatch
+        _ = reach(title, in: safari); title.tap(); title.typeText("Phone calendar")
+        close()
+        let button = safari.buttons["Pick the date on a calendar"].firstMatch
+        say("calendar: button reachable: \(reach(button, in: safari))")
+        button.tap(); sleep(2)
+        shot("calendar-1-button"); tree("calendar-1", safari)
+        let picker = safari.datePickers.firstMatch
+        say("calendar: the calendar opened straight away: \(picker.waitForExistence(timeout: 3))")
+        if !picker.exists {
+            let date = field("Date")
+            say("calendar: Date field found: \(date.exists)")
+            if date.exists { date.tap(); sleep(2) }
+            say("calendar: tapping Date opened the calendar: \(picker.waitForExistence(timeout: 5))")
+        }
+        shot("calendar-2-calendar"); tree("calendar-2", safari)
+        // The 15th of next month
+        let next = picker.buttons["Next Month"].firstMatch
+        say("calendar: Next Month button: \(next.exists)")
+        if next.exists { next.tap(); sleep(1) }
+        let day = picker.buttons.matching(NSPredicate(format: "label CONTAINS ' 15'")).firstMatch
+        say("calendar: a day to pick: \(day.exists) \(day.exists ? day.label : "")")
+        if day.exists { day.tap(); sleep(1) }
+        shot("calendar-3-day")
+        close()
+        let when = safari.webViews.textFields["When is it due?"].firstMatch
+        say("calendar: the box says: \(when.value as? String ?? "?")")
+        let time = field("Time (optional)")
+        say("calendar: Time field found: \(time.exists)")
+        if time.exists { _ = reach(time, in: safari); time.tap(); sleep(2) }
+        let wheels = safari.pickerWheels
+        say("calendar: time wheels shown: \(wheels.count)")
+        shot("calendar-4-wheels"); tree("calendar-4", safari)
+        if wheels.count >= 2 {
+            wheels.element(boundBy: 0).adjust(toPickerWheelValue: "5")
+            wheels.element(boundBy: 1).adjust(toPickerWheelValue: "30")
+            if wheels.count >= 3 { wheels.element(boundBy: 2).adjust(toPickerWheelValue: "PM") }
+            sleep(1)
+        }
+        shot("calendar-5-time")
+        close()
+        say("calendar: the box now says: \(when.value as? String ?? "?")")
+        let add = safari.buttons["Add deadline"].firstMatch
+        _ = reach(add, in: safari); add.tap()
+        let saved = containing(safari, "Saved 'Phone calendar'")
+        say("calendar: saved: \(saved.waitForExistence(timeout: 15)) \(saved.exists ? saved.label : "")")
+        shot("calendar-6-saved"); tree("calendar-6", safari)
+    }
+
+    /// A form field by its label, whatever kind of element Safari makes of it
+    func field(_ label: String) -> XCUIElement {
+        safari.webViews.descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND elementType != %d", label, XCUIElement.ElementType.staticText.rawValue)).firstMatch
+    }
+
+    /// Close the keyboard or a picker: Done if there is one, or else a tap on the date hint's plain text
+    func close() {
+        let done = safari.buttons["Done"].firstMatch
+        if done.exists && done.isHittable { done.tap(); sleep(1); return }
+        let hint = containing(safari, "Plain words work")
+        if hint.exists && hint.isHittable { hint.tap() } else { safari.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap() }
+        sleep(1)
+    }
 }
