@@ -362,6 +362,14 @@ select {
   font: inherit;
 }
 
+/* Without this, Safari on an iPhone sizes its own date and time fields without counting their
+   padding and border, so they come out wider than the space they are given. */
+input[type="date"],
+input[type="time"] {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
 input[type="file"] {
   display: block;
   max-width: 100%; /* the browser's own width is too wide for a phone */
