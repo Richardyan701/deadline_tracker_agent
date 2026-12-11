@@ -220,6 +220,29 @@ def test_a_pointed_out_date_keeps_its_note_after_adding():
     assert [row["doubt"] for row in result["rows"]] == [True, False]
 
 
+def test_a_chatbots_month_first_dates_are_read():
+    result = paste.check("BIO101 Essay | Nov 20, 2027 | Biology\nBIO101 Quiz | Friday, November 19, 2027, 5pm | Biology")
+    assert [(row["ok"], row["due"], row["subject"], row["doubt"]) for row in result["rows"]] == [
+        (True, "Saturday 20 Nov 2027, 11:59 PM", "Biology", False),
+        (True, "Friday 19 Nov 2027, 5:00 PM", "Biology", False),
+    ]
+
+
+def test_a_date_in_numbers_that_reads_two_ways_is_pointed_out_once():
+    [row] = paste.check("BIO101 Lab | 11/12/2027 | Biology")["rows"]
+    assert row["ok"] and row["doubt"] and row["due"] == "Saturday 11 Dec 2027, 11:59 PM"
+    assert row["message"] == "Groot read 11/12/2027 day first, as 11 December, so check this date. For 12 November, write 12 nov 2027."
+    [row] = paste.add("BIO101 Lab | 11/12/2027 | Biology")["rows"]
+    assert row["doubt"] and row["message"].count("day first") == 1
+
+
+def test_a_date_in_numbers_in_a_typed_list_has_no_note():
+    # Lines with no | are the student's own, and 5/11 means 5 November to them
+    [row] = paste.check("Lab, 5/11/2027, Biology")["rows"]
+    assert row["ok"] and not row["doubt"] and row["message"] == ""
+    assert row["due"] == "Friday 5 Nov 2027, 11:59 PM"
+
+
 def test_a_week_note_is_not_said_twice_after_adding():
     tools.choose_session("UNSW_T1_2027")
     [row] = paste.add("Lab | friday week 6 | Biology")["rows"]  # UNSW's flexibility week, and Good Friday

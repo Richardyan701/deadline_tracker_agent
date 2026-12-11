@@ -73,7 +73,7 @@ Rules:
 NO_DATE = "no date"
 NO_DATE_HELP = "The outline gives no date. Look it up, then type it in the box instead of 'no date'."
 
-# In the note of every line that can be added but looks wrong. tools._week_note uses the same words.
+# In the note of every line that can be added but looks wrong. tools._week_note and tools._day_first_note use the same words.
 CHECK_THIS_DATE = "check this date"
 
 NOTHING_PASTED = "Paste your deadlines first, one per line."
@@ -139,11 +139,16 @@ def _date_note(when: str, saved: str, from_chatbot: bool) -> str:
 
     A chatbot can drop the week from "Thursday of week 10" or get the year
     wrong, and the line would still be a real date. So in a chatbot's answer,
-    a date with only a day or a time in it, or outside the chosen session,
-    is pointed out. In a list the student typed, "friday 5pm" means what it says.
+    a date with only a day or a time in it, a date in numbers that reads two
+    ways (like 11/12, which is November 12 in the US), or a date outside the
+    chosen session is pointed out. In a list the student typed, "friday 5pm"
+    and "5/11" mean what they say.
     """
     note = tools._week_note(when, saved).strip()
     if note or not from_chatbot:
+        return note
+    note = tools._day_first_note(when, saved).strip()
+    if note:
         return note
     day = tools._parse_due_date(saved)
     words = " ".join(word for word in when.lower().replace(",", " ").split() if word not in tools.FILLER_WORDS)
