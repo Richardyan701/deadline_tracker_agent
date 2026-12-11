@@ -71,6 +71,8 @@ These are real results from the code with the clock set to **Thursday 5 Nov 2026
 | `20 nov`, `20th november` or `20/11` | Friday 20 Nov 2026, 11:59 PM |
 | `20 nov 2026` or `20/11/2026` | Friday 20 Nov 2026, 11:59 PM |
 | `fri 20 nov` or `friday 20/11/2026` | Friday 20 Nov 2026, 11:59 PM |
+| `nov 20`, `November 20th` or `Nov 20, 2026` (month first) | Friday 20 Nov 2026, 11:59 PM |
+| `fri nov 20` or `Friday, November 20, 2026` | Friday 20 Nov 2026, 11:59 PM |
 | `20 jan` | Wednesday 20 Jan 2027, 11:59 PM |
 | `end of the week` | Sunday 8 Nov 2026, 11:59 PM |
 | `end of next week` | Sunday 15 Nov 2026, 11:59 PM |
@@ -89,7 +91,7 @@ The rules behind the table:
 - **A time on its own means today.** "5pm" is 5 PM today.
 - **Times** can be `5pm`, `5 pm`, `5:30pm`, `5.30pm`, `17:00`, `noon`, `midday` or `midnight`. "midnight" means 11:59 PM on that same day, and "12am" means the very start of the day. A time like `5:30` with no am or pm is refused with a question, because it could be morning or evening. `17:30` works.
 - **Adding a time** works with `today`, `tomorrow`, `in 3 days`, a weekday or a date, as in `in 3 days 9am`. It does not work with `in 3 hours`, `in 30 minutes` or `end of the week`.
-- **Day comes before month**, as in Australia. `12/11` is 12 November.
+- **Day comes before month** in a date written in numbers, as in Australia. `12/11` is 12 November. With the month's name, either order works: `20 nov` and `nov 20` are the same date. In a chatbot's answer pasted into **Add many at once** (lines with `|`), a date in numbers that could be read the other way round is marked as one to check, because a chatbot may write dates the American way: "Groot read 12/11 day first, as 12 November, so check this date. For 11 December, write 11 dec." A date you type yourself gets no such note.
 - **A day and month with no year** means the next time that date comes round. In November, `20 jan` means January next year. A year you type is used, unless it is before 2000 or more than 5 years ahead. When a date lands in a later year, the reply points it out, for example "That's in 2027, not this year."
 - **A day name before a date** has to match it. `fri 20 nov` works, but `sat 20 nov` is refused: "20 Nov 2026 is a Friday, not a Saturday. Please check the day and the date."
 - **Short names** work for weekdays (`mon`, `tue`, `tues`, `wed`, `thu`, `thur`, `thurs`, `fri`, `sat`, `sun`) and months (`jan` to `dec`, plus `sept`).
@@ -98,8 +100,9 @@ The rules behind the table:
 
 Some things are refused. Nothing is saved, and the reply says why:
 
-- **Phrases it does not know**, such as `next week`, `the day after tomorrow`, `nov 20` (month first), `20/11/26` (a two-digit year) or `20-11-2026`. The reply gives examples of what to type: "I couldn't work out a date from 'next week'. Try something like 'next friday 5pm', 'in 3 days' or '20 nov'."
+- **Phrases it does not know**, such as `next week`, `the day after tomorrow`, `20/11/26` (a two-digit year) or `20-11-2026`. The reply gives examples of what to type: "I couldn't work out a date from 'next week'. Try something like 'next friday 5pm', 'in 3 days' or '20 nov'."
 - **Dates that do not exist**, such as `30 feb`. February has already passed in November, so it looks at next year, and the reply starts with "30 Feb 2027 doesn't exist, so please check the day and month." followed by the same examples.
+- **A date in numbers written month first**, such as `11/20/2026`, which has no month 20 when read day first: "Groot reads 11/20/2026 day first, and there's no month 20. For 20 November, write 20 nov 2026."
 - **A year before 2000 or more than 5 years ahead**, which is usually a 24-hour time. Many outlines write 11:59 PM as `2359`, so `20 nov 2359` gets "Groot can't use 2359 as the year. If it's the time 11:59pm, write it like that."
 - **Dates in the past**, such as `9am` when it is already 10 AM. The reply shows the date it understood so you can check it: "'9am' would be Thursday 5 Nov 2026, 9:00 AM, which is already in the past. Please check the date and time."
 
@@ -780,7 +783,7 @@ There are about 2,900 tests, run with pytest:
 
 | File | Tests | What they cover |
 | --- | --- | --- |
-| `tests/test_dates.py` | 194 | Every date phrase, weekdays near the weekend, new months and years, leap days, daylight saving, day names with dates, years that are really times, and refused input |
+| `tests/test_dates.py` | 213 | Every date phrase, weekdays near the weekend, new months and years, leap days, daylight saving, day names with dates, month-first dates, dates in numbers that read two ways, years that are really times, and refused input |
 | `tests/test_documents.py` | 137 | Every file type, telling the kind from the contents, macros, passwords, zip bombs, XML tricks, links that must never be fetched, and LibreOffice with a stand-in and the real program |
 | `tests/test_reminders.py` | 113 | Reminder groups, exact edges like 11:59 PM, the friendly phrases, the reminders block, and the prompt injection protection |
 | `tests/test_outline.py` | 109 | What the outline reader sends to Gemini, how the answer is checked, prompt injection and API errors, with a fake Gemini |
@@ -804,7 +807,7 @@ There are about 2,900 tests, run with pytest:
 | `tests/test_edit.py` | 31 | Editing a deadline: each change, refused dates and titles, odd arguments, `POST /groot/api/edit` and the Edit button |
 | `tests/test_web_grades.py` | 24 | The Heads up box, the Grades section, `POST /groot/api/mark` and its Origin check |
 | `tests/test_browser.py` | 36 | Groot's website: every request, backups and restores, the standard-library-only check, the build's exact file list, the page's security rules and the app icon |
-| `tests/test_paste.py` | 46 | Adding many at once: every way of writing a line, each problem, a chatbot's answer to the prompt, dates to check, adding only the ready lines, the route and the Copy this prompt box |
+| `tests/test_paste.py` | 49 | Adding many at once: every way of writing a line, each problem, a chatbot's answer to the prompt, month-first dates, dates to check, adding only the ready lines, the route and the Copy this prompt box |
 | `tests/test_calendar_reminders.py` | 19 | Choosing reminder times, every reminder in the calendar file, the "export again" note at each change, and the route's Origin check |
 | `tests/test_week_dates.py` | 64 | Week-number dates at every university, the question when no day is given, quiet weeks, public holidays, refused weeks, the saved choice and where a day falls in a session |
 

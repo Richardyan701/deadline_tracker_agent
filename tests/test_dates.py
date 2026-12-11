@@ -73,6 +73,11 @@ def saved_date(monkeypatch, now, due_date):
         ("20th november", "2026-11-20"),
         ("20 november 2026", "2026-11-20"),
         ("3 jan 2027", "2027-01-03"),
+        # month first, the way American outlines and many chatbots write it
+        ("nov 20", "2026-11-20"),
+        ("Nov 20, 2026", "2026-11-20"),
+        ("november 20th", "2026-11-20"),
+        ("jan 3 2027", "2027-01-03"),
         ("20/11", "2026-11-20"),
         ("20/11/2026", "2026-11-20"),
         ("5/11", "2026-11-05"),  # 5 November, which is today
@@ -330,7 +335,6 @@ def test_later_today_is_fine(monkeypatch, phrase, expected):
         "next week",
         "soon",
         "the day after tomorrow",
-        "nov 20",
         "20/11/26",  # two-digit year
         "20-11-2026",
         "in -3 days",
@@ -397,17 +401,65 @@ def test_morning_or_evening_question(monkeypatch):
         ("fri 20th nov 5pm", "2026-11-20 17:00"),
         ("fri 20/11/2026", "2026-11-20"),
         ("sun 2 may 2027 11:59pm", "2027-05-02 23:59"),
+        ("fri nov 20", "2026-11-20"),
+        ("Friday, November 20, 2026 at 5:00 PM", "2026-11-20 17:00"),
     ],
 )
 def test_a_day_name_before_the_date(monkeypatch, phrase, expected):
     assert saved_date(monkeypatch, THURSDAY, phrase) == expected
 
 
-def test_a_day_name_that_does_not_match_the_date_is_refused(monkeypatch, deadlines_file):
-    result = add_at(monkeypatch, THURSDAY, "sat 20 nov")
+@pytest.mark.parametrize("phrase", ["sat 20 nov", "sat nov 20"])
+def test_a_day_name_that_does_not_match_the_date_is_refused(monkeypatch, deadlines_file, phrase):
+    result = add_at(monkeypatch, THURSDAY, phrase)
 
     assert result == {"status": "error", "message": "20 Nov 2026 is a Friday, not a Saturday. Please check the day and the date."}
     assert not deadlines_file.exists()
+
+
+# ---------- a date in numbers is read day first ----------
+
+
+def test_a_month_first_date_in_numbers_is_refused_with_how_to_write_it(monkeypatch, deadlines_file):
+    result = add_at(monkeypatch, THURSDAY, "11/20/2026")
+
+    assert result == {
+        "status": "error",
+        "message": "Groot reads 11/20/2026 day first, and there's no month 20. For 20 November, write 20 nov 2026.",
+    }
+    assert not deadlines_file.exists()
+
+
+@pytest.mark.parametrize("phrase", ["2/30", "31/11", "20/11/2359"])
+def test_other_impossible_dates_in_numbers_keep_their_message(monkeypatch, phrase):
+    # 2/30 is not 30 February either way, and a year that looks like a time is said first
+    assert "day first" not in add_at(monkeypatch, THURSDAY, phrase)["message"]
+
+
+def test_a_date_the_student_types_in_numbers_is_read_day_first_without_a_note(monkeypatch):
+    # A student who types 5/11 means 5 November, so only a chatbot's answer gets the note (see test_paste.py)
+    result = add_at(monkeypatch, THURSDAY, "11/12/2026 5pm")
+    assert result["deadline"]["due_date"] == "2026-12-11 17:00"
+    assert result["message"].startswith("Saved 'Task', due Friday 11 Dec 2026, 5:00 PM.")
+    assert "day first" not in result["message"]
+
+    result = tools.edit_deadline("Task", new_due_date="3/4/2027")
+    assert result["deadline"]["due_date"] == "2027-04-03"
+    assert "day first" not in result["message"]
+
+
+def test_the_note_for_a_date_in_numbers_that_reads_two_ways():
+    assert tools._day_first_note("11/12/2026 5pm", "2026-12-11 17:00") == (
+        " Groot read 11/12/2026 day first, as 11 December, so check this date. For 12 November, write 12 nov 2026."
+    )
+    assert tools._day_first_note("due 3/4", "2027-04-03") == (
+        " Groot read 3/4 day first, as 3 April, so check this date. For 4 March, write 4 mar."
+    )
+
+
+@pytest.mark.parametrize("phrase", ["20/11", "5/5/2027", "fri 4/12/2026", "nov 20", "2026-12-11", "week 5", None])
+def test_a_date_that_reads_one_way_has_no_note(phrase):
+    assert tools._day_first_note(phrase, "2026-12-04") == ""
 
 
 # ---------- a year that is really a time ----------
