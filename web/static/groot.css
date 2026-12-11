@@ -347,6 +347,7 @@ fieldset.field input {
 input[type="text"],
 input[type="url"],
 input[type="date"],
+input[type="time"],
 input[type="number"],
 input:not([type]),
 select {
@@ -371,6 +372,44 @@ input[type="file"] {
 input[type="checkbox"] {
   width: 1.4rem;
   height: 1.4rem;
+}
+
+/* The calendar button beside a "When" box, and the date and time fields it shows */
+.when-box {
+  display: flex;
+  gap: 0.5rem;
+  max-width: 32rem;
+}
+
+.when-box input {
+  min-width: 0; /* so the box makes room for the button on a small phone */
+}
+
+.calendar-button {
+  flex: none;
+  width: 2.75rem;
+  padding: 0;
+}
+
+.calendar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem 0.75rem;
+  margin-top: 0.5rem;
+}
+
+/* The date and the time share a line, even on most phones */
+.calendar > div {
+  flex: 1 1 8.5rem;
+  min-width: 0; /* a browser's own date field can be wider than it needs */
+  max-width: 13rem;
+}
+
+.calendar input {
+  width: 100%;
+  padding-right: 0.5rem;
+  padding-left: 0.5rem;
 }
 
 /* ---------- the drop box ---------- */

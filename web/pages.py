@@ -47,17 +47,43 @@ def uts_tip() -> str:
     )
 
 
+# The calendar button beside a "When" box. It shows a date and a time field, which a phone
+# opens as its own calendar and time wheel. home.js writes the picked date into the box as
+# plain words, like "20 nov 2027 5pm", so Groot checks it the same way as a typed date.
+CALENDAR_ICON = (
+    '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"'
+    ' stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
+    '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>'
+)
+
+
+def when_box(form: str, described_by: str) -> str:
+    """The "When is it due?" box of the add form or the Edit box, its calendar button, and the hidden fields the button shows."""
+    return f"""<div class="when-box">
+<input id="{form}-when" name="due_date" autocomplete="off" aria-describedby="{described_by}">
+<button type="button" class="secondary calendar-button" aria-controls="{form}-calendar" aria-expanded="false" title="Pick the date on a calendar">{CALENDAR_ICON}<span class="visually-hidden">Pick the date on a calendar</span></button>
+</div>
+<div id="{form}-calendar" class="calendar" hidden>
+<div><label for="{form}-date">Date</label><input id="{form}-date" type="date"></div>
+<div><label for="{form}-time">Time <span class="optional">(optional)</span></label><input id="{form}-time" type="time"></div>
+</div>"""
+
+
 def add_form() -> str:
-    """The form for adding a deadline, with the UTS tip under the due date box when it applies."""
-    return f"""<form id="add-form">
+    """The form for adding a deadline, with the UTS tip under the due date box when it applies.
+
+    novalidate, because a half-typed date in the calendar's date field must not
+    stop the form. Groot checks the words in the box itself and explains any problem.
+    """
+    return f"""<form id="add-form" novalidate>
 <div class="field">
 <label for="add-title">Title</label>
 <input id="add-title" name="title" autocomplete="off">
 </div>
 <div class="field">
 <label for="add-when">When is it due?</label>
-<input id="add-when" name="due_date" autocomplete="off" aria-describedby="add-when-hint uts-tip">
-<p id="add-when-hint" class="hint">Plain words work, like "next friday 5pm", "in 3 days", "20 nov" or "friday week 7".</p>
+{when_box("add", "add-when-hint uts-tip")}
+<p id="add-when-hint" class="hint">Plain words work, like "next friday 5pm", "in 3 days", "20 nov" or "friday week 7". You can also pick it on the calendar.</p>
 {uts_tip()}
 </div>
 <div class="field">
@@ -72,6 +98,7 @@ def add_form() -> str:
 # "Add many at once": paste a list, check how Groot reads each line, then add them (see paste.py).
 # Groot's website has no AI, so it hands over a prompt instead: any AI chatbot the student already
 # uses can turn their outline into the list. home.js copies the text under "See the prompt".
+# A line whose date can't be used gets a calendar (home.js), so the form has novalidate like the add form.
 PASTE_BOX = f"""<details id="paste-box" class="paste-box">
 <summary>Add many at once</summary>
 <div class="ask-ai">
@@ -87,7 +114,7 @@ PASTE_BOX = f"""<details id="paste-box" class="paste-box">
 <pre id="prompt-text">{escape(paste.PROMPT, quote=False)}</pre>
 </details>
 </div>
-<form id="paste-form">
+<form id="paste-form" novalidate>
 <label for="paste-text">One deadline per line: the title, when it's due, and the subject if you like.</label>
 <textarea id="paste-text" name="text" rows="6" spellcheck="false" aria-describedby="paste-hint"></textarea>
 <p id="paste-hint" class="hint">For example:<br>Quiz 1, friday week 3 5pm, Statistics<br>Essay, 20 dec, Academic Writing<br>Lab report due wednesday 9am</p>
@@ -102,9 +129,9 @@ PASTE_BOX = f"""<details id="paste-box" class="paste-box">
 
 
 # The Edit box. It sits outside the lists, so it stays when they are drawn again.
-# home.js fills it in from the Edit button that was clicked.
-EDIT_DIALOG = """<dialog id="edit-dialog" aria-labelledby="edit-heading">
-<form id="edit-form" method="dialog">
+# home.js fills it in from the Edit button that was clicked. novalidate for the same reason as the add form.
+EDIT_DIALOG = f"""<dialog id="edit-dialog" aria-labelledby="edit-heading">
+<form id="edit-form" method="dialog" novalidate>
 <h2 id="edit-heading">Edit deadline</h2>
 <div class="field">
 <label for="edit-title">Title</label>
@@ -112,8 +139,8 @@ EDIT_DIALOG = """<dialog id="edit-dialog" aria-labelledby="edit-heading">
 </div>
 <div class="field">
 <label for="edit-when">When is it due?</label>
-<input id="edit-when" name="due_date" autocomplete="off" aria-describedby="edit-when-hint">
-<p id="edit-when-hint" class="hint">Leave it as it is to keep the date, or type plain words like "next friday 5pm".</p>
+{when_box("edit", "edit-when-hint")}
+<p id="edit-when-hint" class="hint">Leave it as it is to keep the date. To change it, type plain words like "next friday 5pm", or pick it on the calendar.</p>
 </div>
 <div class="field">
 <label for="edit-subject">Subject <span class="optional">(optional)</span></label>

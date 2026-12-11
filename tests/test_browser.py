@@ -57,7 +57,7 @@ def test_the_website_page_says_where_the_deadlines_are_kept():
     assert '<button type="button" id="sample-button" class="secondary">Try a sample semester</button>' in page
     assert '<button type="button" id="remove-examples-button" class="secondary">Remove examples</button>' in page
     assert "<p>Private: your deadlines are saved only in this browser.</p>" in page
-    assert '<select id="home-session"' in page and '<form id="add-form">' in page
+    assert '<select id="home-session"' in page and '<form id="add-form" novalidate>' in page
 
 
 def test_the_website_page_has_no_links_to_pages_it_does_not_have():
