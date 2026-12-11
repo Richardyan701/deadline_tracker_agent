@@ -283,11 +283,59 @@ final class GrootTests: XCTestCase {
         shot("calendar-5-time")
         close()
         say("calendar: the box now says: \(when.value as? String ?? "?")")
+        fit("calendar", ["Date", "Time (optional)"], within: title.frame)
         let add = safari.buttons["Add deadline"].firstMatch
         _ = reach(add, in: safari); add.tap()
         let saved = containing(safari, "Saved 'Phone calendar'")
         say("calendar: saved: \(saved.waitForExistence(timeout: 15)) \(saved.exists ? saved.label : "")")
         shot("calendar-6-saved"); tree("calendar-6", safari)
+    }
+
+    // "Any day in week 1", the other date field: a student whose university isn't listed fills it in.
+    // Does it fit its card on an iPhone, like the calendar's fields?
+    func test9CustomWeek1() {
+        open("http://localhost:8080/")
+        let ready = safari.buttons["Add deadline"].firstMatch
+        var waited = 0
+        while waited < 420 && !ready.exists { sleep(15); waited += 15 }
+        say("custom: Groot ready after about \(waited) s: \(ready.exists)")
+        guard ready.exists, let session = box("Your university and session") else { return }
+        _ = reach(session, in: safari)
+        session.tap(); sleep(2)
+        shot("custom-1-list"); tree("custom-1", safari)
+        let choice = "My university is not listed"
+        let wheel = safari.pickerWheels.firstMatch
+        if wheel.exists {
+            say("custom: the choices are on a wheel")
+            wheel.adjust(toPickerWheelValue: choice); sleep(1); close()
+        } else {
+            let item = safari.descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND elementType != %d", choice, XCUIElement.ElementType.staticText.rawValue)).firstMatch
+            say("custom: the choice is in a menu: \(item.exists)")
+            if item.exists { item.tap(); sleep(2) }
+        }
+        let week1 = box("Any day in week 1")
+        say("custom: Any day in week 1 shown: \(week1 != nil)")
+        if let week1 = week1 {
+            _ = reach(week1, in: safari)
+            fit("custom", ["Any day in week 1"], within: session.frame)
+        }
+        shot("custom-2-fields"); tree("custom-2", safari)
+    }
+
+    /// A field itself rather than its label: the tallest element with this label
+    func box(_ label: String) -> XCUIElement? {
+        safari.webViews.descendants(matching: .any)
+            .matching(NSPredicate(format: "label == %@ AND elementType != %d", label, XCUIElement.ElementType.staticText.rawValue))
+            .allElementsBoundByIndex.max(by: { $0.frame.height < $1.frame.height })
+    }
+
+    /// Whether the fields with these labels stay within the edges of a full-width box, without covering each other
+    func fit(_ name: String, _ labels: [String], within edge: CGRect) {
+        let frames = labels.compactMap { box($0)?.frame }
+        let inside = frames.allSatisfy { $0.minX >= edge.minX - 0.5 && $0.maxX <= edge.maxX + 0.5 }
+        let apart = zip(frames, frames.dropFirst()).allSatisfy { $0.maxX <= $1.minX + 0.5 || $0.maxY <= $1.minY + 0.5 }
+        let edges = frames.map { "\(Int($0.minX))-\(Int($0.maxX))" }.joined(separator: ", ")
+        say("\(name): fields fit: \(frames.count == labels.count && inside && apart) (full width \(Int(edge.minX))-\(Int(edge.maxX)); fields \(edges))")
     }
 
     /// A form field by its label, whatever kind of element Safari makes of it

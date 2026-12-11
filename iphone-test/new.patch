@@ -1,3 +1,16 @@
+diff --git a/README.md b/README.md
+index 9d235ad..b9845a6 100644
+--- a/README.md
++++ b/README.md
+@@ -21,7 +21,7 @@ Hello, I'm Richard, a first-year Artificial Intelligence student at UTS in Sydne
+ ## What it does
+ 
+ - **Reads your subject outlines** (PDF, Word, slides, spreadsheets, images and more) and turns "due in week 7" into a real date. Each university counts its weeks differently, so you pick yours and Groot uses its official 2027 calendar.
+-- **Understands plain English dates** like "next friday 5pm", "in 3 days" or "20/11". The date maths is done by tested Python code, not guessed by the AI.
++- **Understands plain English dates** like "next friday 5pm", "in 3 days" or "20/11", or you can pick the date on a calendar. The date maths is done by tested Python code, not guessed by the AI.
+ - **Understands week numbers too, with no AI.** Pick your university and session once, then type "friday week 7 5pm". Groot skips the breaks with no week number, shows which week it is now, and warns you about public holidays and recess weeks.
+ - **Reminds you** of anything overdue or due soon, and **warns you about clashes** when deadlines bunch up. Your calendar app pops up reminders at the times you pick, like 1 day, 5 hours and 30 minutes before.
+ - **Adds many deadlines at once** from a pasted list, one per line. Got a subject outline? Copy Groot's prompt into any AI chatbot, then paste its answer back. Groot itself uses no AI for this.
 diff --git a/deadline_agent/paste.py b/deadline_agent/paste.py
 index 3bf13c8..902201a 100644
 --- a/deadline_agent/paste.py
@@ -11,6 +24,127 @@ index 3bf13c8..902201a 100644
  
  # In the note of every line that can be added but looks wrong. tools._week_note uses the same words.
  CHECK_THIS_DATE = "check this date"
+diff --git a/docs/reference.md b/docs/reference.md
+index e07e0ca..989fb66 100644
+--- a/docs/reference.md
++++ b/docs/reference.md
+@@ -17,7 +17,7 @@ Groot is one web app that runs on your own computer. It has three pages, and all
+ - **Due soon** lists everything unfinished that is overdue, due today or due in the next 7 days, with phrases like "in 3 hours" or "2 days overdue". It uses the same code as the chat's reminders, so the two always agree.
+ - **All deadlines** lists every deadline, soonest first. Each one has an **Edit** button, which opens a small box to change its title, due date or subject, and a **Delete** button, which asks you first. Each unfinished one also has a **Mark done** button. Finished deadlines are greyed out.
+ - **Which week it is.** Under the title, a line like "Today is in week 7 of NUS AY2026/27 Semester 2 (Jan to May 2027)." It also says when the session has not started, is on a break, is in the exam period or has finished.
+-- **Add a deadline** takes a title, a due date in plain words like "next friday 5pm" and an optional subject. It follows the same rules as the chat, see [Date phrases it understands](#date-phrases-it-understands), and shows the same message, good or bad. The **Your university** picker sets your university and session, so you can type dates like "friday week 7", see [Week numbers](#week-numbers).
++- **Add a deadline** takes a title, a due date in plain words like "next friday 5pm" and an optional subject. It follows the same rules as the chat, see [Date phrases it understands](#date-phrases-it-understands), and shows the same message, good or bad. The **Your university** picker sets your university and session, so you can type dates like "friday week 7", see [Week numbers](#week-numbers). Or press the calendar button beside the date box: it shows a **Date** and a **Time** field, which a phone opens with its own date and time pickers, and the picked date goes into the box as words like "20 nov 2027 5pm". The time is optional, and a date with no time is due at 11:59 PM. The **Edit** box has the same button, and its calendar starts at the deadline's own date.
+ - **UTS tip.** While a UTS session is chosen, a short tip under the due date box says that most Canvas assignments can get an instant 3-day extension with no documents, requested in Canvas (Assignment Extensions) in the 14 days before the due date, and not for quizzes, exams or in-class tasks. It links to [UTS's short extensions page](https://www.uts.edu.au/current-students/managing-your-course/classes-and-assessment/special-circumstances/short-extensions), which has the full rules. The wording was checked against that page on 24 Nov 2026. Groot never moves a due date by itself, because nothing changes until you request the extension. If you get one, edit the date.
+ - **Add many at once**, under the add form, takes a pasted list with one deadline per line. Its **Copy this prompt** button gives you a prompt that gets any AI chatbot to write that list from a subject outline. See [Adding many at once](#adding-many-at-once).
+ - **The next step.** Until you have exported once, a line at the top says what to do next, with a button that jumps there: choose your university, add a deadline, then get reminders.
+@@ -260,7 +260,7 @@ The website can't read outlines yet, and many students already use an AI chatbot
+ 
+ The prompt is `PROMPT` in `deadline_agent/paste.py`, and **See the prompt** shows it. It asks for one line per assessment, `title | when it's due | subject name`, in a code block. It keeps every assessment, even one with no date, because many outlines leave the dates to Canvas (22 of the 28 assessments in the five UTS outlines in `eval/` have no date or week). It gives each part that is marked separately, like a draft and the final report, its own line. It keeps weeks as weeks, so Groot turns them into dates with your university's calendar, and it writes `no date` when the outline gives none. Then Groot:
+ 
+-- asks you to look up each `no date` line, and asks which day for a line with only a week;
++- asks you to look up each `no date` line, and asks which day for a line with only a week. Each line whose date can't be used gets its own **Date** and **Time** fields, and **Use this date** puts the picked date into that line and checks the list again;
+ - points out two mistakes that still give a real date: a day or time with no week or date (like `thursday 2pm`, when the outline said Thursday of week 10), and a date outside your chosen session (like the wrong year). It only checks lines with `|` in them, so a list you type yourself is left alone;
+ - leaves out the prompt's own lines and the ``` marks, so copying the whole chat is fine, and says so if you paste only the prompt;
+ - after **Add these**, keeps only the lines still to fix in the box.
+@@ -785,7 +785,7 @@ There are about 2,900 tests, run with pytest:
+ | `tests/test_reminders.py` | 113 | Reminder groups, exact edges like 11:59 PM, the friendly phrases, the reminders block, and the prompt injection protection |
+ | `tests/test_outline.py` | 109 | What the outline reader sends to Gemini, how the answer is checked, prompt injection and API errors, with a fake Gemini |
+ | `tests/test_calendars.py` | 443 | Every week of every session at all four universities against the official calendars, the breaks, UNSW's flexibility week, the exams, finished sessions and public holidays |
+-| `tests/test_web.py` | 174 | The home page and its API, escaping, the Origin and content type checks, the week numbers picker, and the real server shared with ADK's chat |
++| `tests/test_web.py` | 177 | The home page and its API, escaping, the Origin and content type checks, the week numbers picker, the calendar beside each date box, and the real server shared with ADK's chat |
+ | `tests/test_tools.py` | 80 | The tools, title matching, saving, backups of unreadable files, failed saves and many threads at once |
+ | `tests/test_eval.py` | 77 | The outline evaluation's pairing, scores, real dates and spacing of requests |
+ | `tests/test_web_import.py` | 102 | The import page: every file kind, refused files, the timetable, Canvas, Preview and Save |
+diff --git a/tests/test_browser.py b/tests/test_browser.py
+index d36900c..5eb7491 100644
+--- a/tests/test_browser.py
++++ b/tests/test_browser.py
+@@ -57,7 +57,7 @@ def test_the_website_page_says_where_the_deadlines_are_kept():
+     assert '<button type="button" id="sample-button" class="secondary">Try a sample semester</button>' in page
+     assert '<button type="button" id="remove-examples-button" class="secondary">Remove examples</button>' in page
+     assert "<p>Private: your deadlines are saved only in this browser.</p>" in page
+-    assert '<select id="home-session"' in page and '<form id="add-form">' in page
++    assert '<select id="home-session"' in page and '<form id="add-form" novalidate>' in page
+ 
+ 
+ def test_the_website_page_has_no_links_to_pages_it_does_not_have():
+diff --git a/tests/test_paste.py b/tests/test_paste.py
+index fe86674..cc81669 100644
+--- a/tests/test_paste.py
++++ b/tests/test_paste.py
+@@ -134,7 +134,7 @@ def test_the_prompts_examples_are_understood():
+ def test_no_date_asks_the_student_to_look_it_up():
+     [row] = paste.check("BIO1001 Final exam | No date | Biology")["rows"]
+     assert (row["title"], row["subject"], row["ok"]) == ("BIO1001 Final exam", "Biology", False)
+-    assert row["message"] == "The outline gives no date. Look it up, then type it in the box instead of 'no date'."
++    assert row["message"] == "The outline gives no date. Look it up, then pick it below or type it in the box instead of 'no date'."
+ 
+ 
+ def test_a_code_block_or_a_whole_copied_chat_gives_only_the_answer():
+@@ -279,7 +279,7 @@ def test_the_page_has_the_paste_box(client):
+ 
+ def test_the_paste_box_shows_the_prompt_to_copy(client):
+     page = client.get("/groot").text
+-    box = page[page.index('<details id="paste-box"'):page.index('<form id="paste-form">')]
++    box = page[page.index('<details id="paste-box"'):page.index('<form id="paste-form" novalidate>')]
+     assert '<button type="button" id="copy-prompt-button" class="secondary">Copy this prompt</button>' in box
+     assert '<p id="copy-prompt-message" class="message" role="status"></p>' in box
+     shown = re.search(r'<pre id="prompt-text">(.*?)</pre>', box, re.S)[1]
+diff --git a/tests/test_web.py b/tests/test_web.py
+index 1b01d47..bed215f 100644
+--- a/tests/test_web.py
++++ b/tests/test_web.py
+@@ -10,6 +10,8 @@ build_app(), with ADK's chat on the same server.
+ import html
+ import json
+ import re
++import shutil
++import subprocess
+ from datetime import datetime
+ from html.parser import HTMLParser
+ from pathlib import Path
+@@ -667,6 +669,41 @@ def test_uts_students_see_the_extension_tip_under_the_date_box(client, session):
+     assert 'aria-describedby="add-when-hint uts-tip"' in page
+ 
+ 
++# ---------- the calendar beside each date box ----------
++
++NODE = shutil.which("node")
++
++
++def test_both_date_boxes_have_a_calendar(client):
++    """The add form and the Edit box each have a calendar button beside the date box, which shows a date and a time field."""
++    page = client.get("/groot").text
++    for form in ("add", "edit"):
++        field = page[page.index(f'<input id="{form}-when"'):page.index(f'<p id="{form}-when-hint"')]
++        assert f'aria-controls="{form}-calendar" aria-expanded="false"' in field
++        assert f'<div id="{form}-calendar" class="calendar" hidden>' in field
++        assert f'<input id="{form}-date" type="date">' in field and f'<input id="{form}-time" type="time">' in field
++    # A half-typed date in a calendar must not stop a form, since Groot checks the words in the box itself
++    for form in ('<form id="add-form" novalidate>', '<form id="edit-form" method="dialog" novalidate>', '<form id="paste-form" novalidate>'):
++        assert form in page
++
++
++@pytest.mark.skipif(NODE is None, reason="needs Node.js to run the page's own script")
++def test_groot_reads_a_picked_date_back_exactly():
++    """A calendar writes the picked date as words (pickedWords in common.js). Groot must read each one back as
++    exactly that date and time, from midnight to 11:59 PM, and a date with no time as due at the end of that day."""
++    picks = [
++        ("2027-11-20", ""), ("2027-11-20", "00:00"), ("2027-11-20", "00:30"), ("2027-01-01", "09:05"), ("2027-03-09", "12:00"),
++        ("2027-07-31", "12:45"), ("2027-11-20", "17:00"), ("2027-12-31", "23:59"), ("2028-02-29", "01:00"),
++    ]
++    script = (web_app.STATIC_DIR / "common.js").read_text(encoding="utf-8")
++    script += f"\nconsole.log(JSON.stringify({json.dumps(picks)}.map(([date, time]) => pickedWords(date, time))));"
++    run = subprocess.run([NODE, "--input-type=module", "-e", script], capture_output=True, text=True, check=True)
++    words = json.loads(run.stdout)
++    assert words[:3] == ["20 nov 2027", "20 nov 2027 12am", "20 nov 2027 12:30am"]
++    for (date, time), said in zip(picks, words, strict=True):
++        assert tools._understand_due_date(said, NOW) == f"{date} {time}".strip()
++
++
+ @pytest.mark.parametrize("session", [None, "UNSW_T1_2027", "USYD_S1_2027", "MQ_S1_2027", "NUS_AY2627_S2", "SMU_AY2627_T2"])
+ def test_no_extension_tip_for_other_universities_or_no_session(client, session):
+     if session:
 diff --git a/web/pages.py b/web/pages.py
 index 35d9488..242cff7 100644
 --- a/web/pages.py
@@ -131,7 +265,7 @@ index dc1ad48..c910976 100644
  export function element(tag, text, className = "") {
    const node = document.createElement(tag);
 diff --git a/web/static/groot.css b/web/static/groot.css
-index 97e93ff..a058cb4 100644
+index 97e93ff..d664fe8 100644
 --- a/web/static/groot.css
 +++ b/web/static/groot.css
 @@ -347,6 +347,7 @@ fieldset.field input {
@@ -142,7 +276,22 @@ index 97e93ff..a058cb4 100644
  input[type="number"],
  input:not([type]),
  select {
-@@ -373,6 +374,44 @@ input[type="checkbox"] {
+@@ -361,6 +362,14 @@ select {
+   font: inherit;
+ }
+ 
++/* Without this, Safari on an iPhone sizes its own date and time fields without counting their
++   padding and border, so they come out wider than the space they are given. */
++input[type="date"],
++input[type="time"] {
++  -webkit-appearance: none;
++  appearance: none;
++}
++
+ input[type="file"] {
+   display: block;
+   max-width: 100%; /* the browser's own width is too wide for a phone */
+@@ -373,6 +382,44 @@ input[type="checkbox"] {
    height: 1.4rem;
  }
  
