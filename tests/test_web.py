@@ -10,6 +10,8 @@ build_app(), with ADK's chat on the same server.
 import html
 import json
 import re
+import shutil
+import subprocess
 from datetime import datetime
 from html.parser import HTMLParser
 from pathlib import Path
@@ -665,6 +667,41 @@ def test_uts_students_see_the_extension_tip_under_the_date_box(client, session):
     # It sits in the due date field, right after the date hint, and the date box points to it
     assert '<p id="add-when-hint" class="hint">' in page.split(UTS_TIP)[0].rsplit('<div class="field">', 1)[1]
     assert 'aria-describedby="add-when-hint uts-tip"' in page
+
+
+# ---------- the calendar beside each date box ----------
+
+NODE = shutil.which("node")
+
+
+def test_both_date_boxes_have_a_calendar(client):
+    """The add form and the Edit box each have a calendar button beside the date box, which shows a date and a time field."""
+    page = client.get("/groot").text
+    for form in ("add", "edit"):
+        field = page[page.index(f'<input id="{form}-when"'):page.index(f'<p id="{form}-when-hint"')]
+        assert f'aria-controls="{form}-calendar" aria-expanded="false"' in field
+        assert f'<div id="{form}-calendar" class="calendar" hidden>' in field
+        assert f'<input id="{form}-date" type="date">' in field and f'<input id="{form}-time" type="time">' in field
+    # A half-typed date in a calendar must not stop a form, since Groot checks the words in the box itself
+    for form in ('<form id="add-form" novalidate>', '<form id="edit-form" method="dialog" novalidate>', '<form id="paste-form" novalidate>'):
+        assert form in page
+
+
+@pytest.mark.skipif(NODE is None, reason="needs Node.js to run the page's own script")
+def test_groot_reads_a_picked_date_back_exactly():
+    """A calendar writes the picked date as words (pickedWords in common.js). Groot must read each one back as
+    exactly that date and time, from midnight to 11:59 PM, and a date with no time as due at the end of that day."""
+    picks = [
+        ("2027-11-20", ""), ("2027-11-20", "00:00"), ("2027-11-20", "00:30"), ("2027-01-01", "09:05"), ("2027-03-09", "12:00"),
+        ("2027-07-31", "12:45"), ("2027-11-20", "17:00"), ("2027-12-31", "23:59"), ("2028-02-29", "01:00"),
+    ]
+    script = (web_app.STATIC_DIR / "common.js").read_text(encoding="utf-8")
+    script += f"\nconsole.log(JSON.stringify({json.dumps(picks)}.map(([date, time]) => pickedWords(date, time))));"
+    run = subprocess.run([NODE, "--input-type=module", "-e", script], capture_output=True, text=True, check=True)
+    words = json.loads(run.stdout)
+    assert words[:3] == ["20 nov 2027", "20 nov 2027 12am", "20 nov 2027 12:30am"]
+    for (date, time), said in zip(picks, words, strict=True):
+        assert tools._understand_due_date(said, NOW) == f"{date} {time}".strip()
 
 
 @pytest.mark.parametrize("session", [None, "UNSW_T1_2027", "USYD_S1_2027", "MQ_S1_2027", "NUS_AY2627_S2", "SMU_AY2627_T2"])

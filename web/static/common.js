@@ -35,6 +35,21 @@ export function showOffline(where) {
   show(where, {status: "error", message: "Groot did not answer. Check it is still running, then try again."});
 }
 
+// A date field's value, like "2027-11-20", and a time field's, like "17:00" or "", as the plain
+// words Groot reads, like "20 nov 2027 5pm". The calendars write these words into a date box,
+// so a picked date is checked by the same rules as a typed one.
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+
+export function pickedWords(date, time = "") {
+  const [year, month, day] = date.split("-");
+  let words = `${Number(day)} ${MONTHS[Number(month) - 1]} ${year}`;
+  if (time) {
+    const [hour, minute] = time.split(":").map(Number);
+    words += ` ${hour % 12 || 12}${minute ? `:${String(minute).padStart(2, "0")}` : ""}${hour < 12 ? "am" : "pm"}`;
+  }
+  return words;
+}
+
 // A new element holding plain text.
 export function element(tag, text, className = "") {
   const node = document.createElement(tag);

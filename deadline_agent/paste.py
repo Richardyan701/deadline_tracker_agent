@@ -71,7 +71,7 @@ Rules:
 
 # What PROMPT tells the chatbot to write when the outline does not say when something is due
 NO_DATE = "no date"
-NO_DATE_HELP = "The outline gives no date. Look it up, then type it in the box instead of 'no date'."
+NO_DATE_HELP = "The outline gives no date. Look it up, then pick it below or type it in the box instead of 'no date'."
 
 # In the note of every line that can be added but looks wrong. tools._week_note uses the same words.
 CHECK_THIS_DATE = "check this date"

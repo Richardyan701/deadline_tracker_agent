@@ -21,7 +21,7 @@ Hello, I'm Richard, a first-year Artificial Intelligence student at UTS in Sydne
 ## What it does
 
 - **Reads your subject outlines** (PDF, Word, slides, spreadsheets, images and more) and turns "due in week 7" into a real date. Each university counts its weeks differently, so you pick yours and Groot uses its official 2027 calendar.
-- **Understands plain English dates** like "next friday 5pm", "in 3 days" or "20/11". The date maths is done by tested Python code, not guessed by the AI.
+- **Understands plain English dates** like "next friday 5pm", "in 3 days" or "20/11", or you can pick the date on a calendar. The date maths is done by tested Python code, not guessed by the AI.
 - **Understands week numbers too, with no AI.** Pick your university and session once, then type "friday week 7 5pm". Groot skips the breaks with no week number, shows which week it is now, and warns you about public holidays and recess weeks.
 - **Reminds you** of anything overdue or due soon, and **warns you about clashes** when deadlines bunch up. Your calendar app pops up reminders at the times you pick, like 1 day, 5 hours and 30 minutes before.
 - **Adds many deadlines at once** from a pasted list, one per line. Got a subject outline? Copy Groot's prompt into any AI chatbot, then paste its answer back. Groot itself uses no AI for this.
