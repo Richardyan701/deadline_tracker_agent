@@ -381,6 +381,18 @@ def _next_date(day: int, month: int, year_text, today: date) -> date:
     return _real_date(year, month, day)
 
 
+def _month_first(first: int, second: int, year_text):
+    """A date in numbers like 11/20 read month first: its name and how to write it for Groot, like
+    ("20 November", "20 nov"). None if that is not a real date.
+    """
+    try:
+        date(int(year_text) if year_text else 2028, first, second)  # 2028 has a 29 Feb
+    except ValueError:
+        return None
+    month = MONTH_NAMES[first - 1]
+    return f"{second} {month.title()}", f"{second} {month[:3]}" + (f" {year_text}" if year_text else "")
+
+
 def _read_day(text: str, today: date):
     """Turn the date part of the words (with any time already removed) into a date.
 
@@ -414,15 +426,32 @@ def _read_day(text: str, today: date):
     if match and match[2] in MONTHS:
         return _next_date(int(match[1]), MONTHS[match[2]], match[3], today)
 
+    # "nov 20", "november 20th" or "nov 20 2026": month first, the way American outlines and many
+    # chatbots write it. A month's name can't be read as a day, so this order is safe to accept.
+    match = re.fullmatch(r"([a-z]+) ([0-9]{1,2})(?:st|nd|rd|th)?(?: ([0-9]{4}))?", text)
+    if match and match[1] in MONTHS:
+        return _next_date(int(match[2]), MONTHS[match[1]], match[3], today)
+
     # "20/11" or "20/11/2026". Day comes first, as in Australia.
     match = re.fullmatch(r"([0-9]{1,2})/([0-9]{1,2})(?:/([0-9]{4}))?", text)
     if match:
-        return _next_date(int(match[1]), int(match[2]), match[3], today)
+        try:
+            return _next_date(int(match[1]), int(match[2]), match[3], today)
+        except DateProblem:
+            raise
+        except ValueError:
+            # Like 11/20 for 20 November, the American way. Say how to write it rather than guess.
+            other = _month_first(int(match[1]), int(match[2]), match[3])
+            if int(match[2]) <= 12 or other is None:
+                raise
+            raise ValueError(
+                f"Groot reads {match[0]} day first, and there's no month {int(match[2])}. For {other[0]}, write {other[1]}."
+            ) from None
 
-    # "fri 20 nov" or "friday 20/11/2026", the way most outlines write it. The day name must match
-    # the date: if it does not, one of them is a typo or the outline is an old one, so Groot says so.
-    match = re.fullmatch(r"([a-z]+) ([0-9].*)", text)
-    if match and match[1] in WEEKDAYS:
+    # "fri 20 nov", "friday 20/11/2026" or "fri nov 20", the way most outlines write it. The day name must
+    # match the date: if it does not, one of them is a typo or the outline is an old one, so Groot says so.
+    match = re.fullmatch(r"([a-z]+) ([0-9].*|([a-z]+) [0-9].*)", text)
+    if match and match[1] in WEEKDAYS and (match[3] is None or match[3] in MONTHS):
         day = _read_day(match[2], today)
         if day is not None and day.weekday() != WEEKDAYS[match[1]]:
             real_day, _, shown = _friendly_day(day).partition(" ")
@@ -652,6 +681,34 @@ def _week_note(phrase: str, saved: str) -> str:
     if holiday:
         note += f" {_friendly_day(due)} is a {holiday[0]} public holiday ({holiday[1]}), so check this date."
     return note
+
+
+def _day_first_note(phrase: str, saved: str) -> str:
+    """The extra words for a date in numbers that is a different date month first, like 3/4, or "" for any other date.
+
+    Groot reads 3/4 day first, as 3 April, but in the US it means March 4.
+    So the note says which date Groot used, and how to write the other one.
+    It is only for a chatbot's answer in "Add many at once" (see paste._date_note):
+    a student who types 3/4 means it the way they write dates.
+    """
+    if not isinstance(phrase, str):
+        return ""
+    words = " ".join(word for word in phrase.lower().replace(",", " ").split() if word not in FILLER_WORDS)
+    try:
+        _, words = _split_time(words)
+    except ValueError:
+        return ""
+    match = re.fullmatch(r"([0-9]{1,2})/([0-9]{1,2})(?:/([0-9]{4}))?", " ".join(words.split()))
+    if not match or int(match[1]) > 12 or int(match[1]) == int(match[2]):
+        return ""  # it can only be read one way
+    other = _month_first(int(match[1]), int(match[2]), match[3])
+    if other is None:
+        return ""
+    used = _parse_due_date(saved)
+    return (
+        f" Groot read {match[0]} day first, as {used.day} {MONTH_NAMES[used.month - 1].title()}, so check this date."
+        f" For {other[0]}, write {other[1]}."
+    )
 
 
 def _read_words(text: str, now: datetime):
