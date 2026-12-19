@@ -391,10 +391,11 @@ let pasteLines = [];  // the checked lines the box holds now, in order, so a pic
 // One list item per line, built with textContent, so nothing pasted can turn into HTML.
 // A line that can be added but whose note says to check its date stands out ("doubt").
 // A line that can't be added because of its date, like a chatbot's "no date", gets a calendar.
+// A chatbot's comment is left out, which is not a problem to fix, so its note is not red.
 function showRows(rows) {
   pasteRows.replaceChildren(
     ...rows.map((row) => {
-      const item = element("li", "", row.ok ? (row.doubt ? "ok doubt" : "ok") : "problem");
+      const item = element("li", "", row.ok ? (row.doubt ? "ok doubt" : "ok") : row.comment ? "" : "problem");
       const subject = row.subject ? ` (${row.subject})` : "";
       const what = row.title ? `${row.title}: ${row.due || "no date yet"}${subject}` : `Line ${row.line}: ${row.text}`;
       item.append(element("span", what, "row-what"));
@@ -514,9 +515,10 @@ pasteAdd.addEventListener("click", async () => {
   pasteAdd.disabled = true;
   try {
     const result = await sendPaste(true);
-    pasteLines = (result.rows || []).filter((row) => !row.ok);
+    pasteLines = (result.rows || []).filter((row) => !row.ok && !row.comment);
     if ((result.rows || []).length) {
-      // Keep only the lines still to fix (like a chatbot's "no date" lines), so checking again skips the added ones
+      // Keep only the lines still to fix (like a chatbot's "no date" lines), so checking again skips the added ones.
+      // Its comments go too: left alone in the box, with no list around it, one could pass for a typed deadline.
       pasteText.value = pasteLines.map((row) => row.text).join("\n");
     }
     pasteAdd.hidden = true;
