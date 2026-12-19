@@ -76,6 +76,14 @@ NO_DATE_HELP = "The outline gives no date. Look it up, then pick it below or typ
 # In the note of every line that can be added but looks wrong. tools._week_note and tools._day_first_note use the same words.
 CHECK_THIS_DATE = "check this date"
 
+# The end of a sentence: . ! ? or : and any closing quote, bracket or bold mark after it
+SENTENCE_END = re.compile(r"[.!?:][\"'”’)\]*_]*$")
+
+A_COMMENT = (
+    "Groot left this line out because it looks like the chatbot's comment. "
+    "If it's a deadline, write it like Quiz 1 | 20 nov | Biology."
+)
+
 NOTHING_PASTED = "Paste your deadlines first, one per line."
 
 # The prompt itself pasted here instead of the chatbot's answer
@@ -96,6 +104,18 @@ def _lines(text: str) -> list[str]:
     lines, the ``` marks around a code block, and any line with no letters or numbers, like a table's |---|---|."""
     lines = (_tidy(line) for line in text.splitlines())
     return [line for line in lines if re.search(r"\w", line) and not line.startswith("```") and line not in _PROMPT_LINES]
+
+
+def _is_a_comment(line: str, lines: list[str]) -> bool:
+    """True if this line is the chatbot talking about its list, like "I read 07/05/2027, as 7 May."
+
+    Such a sentence can hold a date, so it could be saved as a deadline. PROMPT
+    asks for | between the parts, so when other lines have one, a line with no |
+    that ends like a sentence is a comment. Both signs are needed: a student can
+    type "Quiz 1, friday 5pm" into the same list, and "Use this date" puts a |
+    into one line of a list typed with commas.
+    """
+    return "|" not in line and bool(SENTENCE_END.search(line)) and any("|" in other for other in lines)
 
 
 def _is_a_date(when: str, now) -> bool:
@@ -180,8 +200,9 @@ def check(text) -> dict:
     Returns "status", a "message" and "rows". Each row has the line number,
     "title", "subject", "due" (the full date, or "" when it is not clear),
     "ok" (True when the line can be added), a "message" for a line with a
-    problem or a note, and "doubt" (True when it can be added but its note
-    says to check the date).
+    problem or a note, "doubt" (True when it can be added but its note says to
+    check the date), and "comment" (True for a chatbot's comment, which is
+    never added and not counted in the message).
     """
     if not isinstance(text, str) or not text.strip():
         return {"status": "error", "message": NOTHING_PASTED, "rows": []}
@@ -198,8 +219,12 @@ def check(text) -> dict:
     seen = set()
     rows = []
     for number, line in enumerate(lines, 1):
-        row = {"line": number, "text": line, "title": "", "subject": "", "due": "", "ok": False, "message": "", "doubt": False}
+        row = {"line": number, "text": line, "title": "", "subject": "", "due": "", "ok": False, "message": "", "doubt": False, "comment": False}
         rows.append(row)
+        if _is_a_comment(line, lines):
+            row["comment"] = True
+            row["message"] = A_COMMENT
+            continue
         if len(line) > MAX_LINE_LENGTH:
             row["message"] = f"This line is longer than {MAX_LINE_LENGTH} characters."
             continue
@@ -231,15 +256,21 @@ def check(text) -> dict:
 
     ready = sum(row["ok"] for row in rows)
     doubts = sum(row["doubt"] for row in rows)
-    if ready == len(rows) and doubts:
+    total = _count(rows)
+    if ready == total and doubts:
         message = f"All {tools._plural(ready, 'line')} can be added, but check the {tools._plural(doubts, 'date')} pointed out below first."
-    elif ready == len(rows):
+    elif ready == total:
         message = f"All {tools._plural(ready, 'line')} look good. Check the dates, then add them."
     elif ready:
-        message = f"{ready} of {len(rows)} lines are ready. Fix the others, or add the ready ones now."
+        message = f"{ready} of {total} lines are ready. Fix the others, or add the ready ones now."
     else:
         message = "None of these lines can be added yet. Each one says why."
     return {"status": "success" if ready else "error", "message": message, "rows": rows}
+
+
+def _count(rows: list[dict]) -> int:
+    """How many rows are meant to be deadlines, so without a chatbot's comments."""
+    return sum(not row["comment"] for row in rows)
 
 
 def add(text) -> dict:
@@ -265,7 +296,7 @@ def add(text) -> dict:
             row["message"] += f" {note}"
         row["doubt"] = row["ok"] and row["doubt"]
         added += row["ok"]
-    total = len(checked["rows"])
+    total = _count(checked["rows"])
     message = f"Added {tools._plural(added, 'deadline')}." if added == total else f"Added {added} of {total} lines."
     return {"status": "success" if added else "error", "message": message, "rows": checked["rows"]}
 

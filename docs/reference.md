@@ -266,6 +266,7 @@ The prompt is `PROMPT` in `deadline_agent/paste.py`, and **See the prompt** show
 - asks you to look up each `no date` line, and asks which day for a line with only a week. Each line whose date can't be used gets its own **Date** and **Time** fields, and **Use this date** puts the picked date into that line and checks the list again;
 - points out two mistakes that still give a real date: a day or time with no week or date (like `thursday 2pm`, when the outline said Thursday of week 10), and a date outside your chosen session (like the wrong year). It only checks lines with `|` in them, so a list you type yourself is left alone;
 - leaves out the prompt's own lines and the ``` marks, so copying the whole chat is fine, and says so if you paste only the prompt;
+- never adds a chatbot's comment about its list, like "I read 07/05/2027, as 7 May.", even though it has a date in it. When other lines have `|`, a line without one that ends like a sentence is shown as left out, is not counted as a line to fix, and goes from the box after **Add these**;
 - after **Add these**, keeps only the lines still to fix in the box.
 
 If the browser won't copy, as in some apps' built-in browsers, the prompt is selected under **See the prompt** so you can copy it yourself. Chatbots can get dates wrong, so check each one, and leave private details like your student ID out of the chat.
@@ -820,7 +821,7 @@ There are about 2,900 tests, run with pytest:
 | `tests/test_edit.py` | 31 | Editing a deadline: each change, refused dates and titles, odd arguments, `POST /groot/api/edit` and the Edit button |
 | `tests/test_web_grades.py` | 24 | The Heads up box, the Grades section, `POST /groot/api/mark` and its Origin check |
 | `tests/test_browser.py` | 36 | Groot's website: every request, backups and restores, the standard-library-only check, the build's exact file list, the page's security rules and the app icon |
-| `tests/test_paste.py` | 49 | Adding many at once: every way of writing a line, each problem, a chatbot's answer to the prompt, month-first dates, dates to check, adding only the ready lines, the route and the Copy this prompt box |
+| `tests/test_paste.py` | 63 | Adding many at once: every way of writing a line, each problem, a chatbot's answer to the prompt and its comments, month-first dates, dates to check, adding only the ready lines, the route and the Copy this prompt box |
 | `tests/test_calendar_reminders.py` | 19 | Choosing reminder times, every reminder in the calendar file, the "export again" note at each change, and the route's Origin check |
 | `tests/test_week_dates.py` | 64 | Week-number dates at every university, the question when no day is given, quiet weeks, public holidays, refused weeks, the saved choice and where a day falls in a session |
 

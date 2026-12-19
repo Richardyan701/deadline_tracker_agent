@@ -161,6 +161,61 @@ def test_a_table_from_a_chatbot():
     assert (quiz["title"], quiz["due"], quiz["subject"], quiz["ok"]) == ("BIO1001 Quiz 1", "Friday 20 Nov 2026, 5:00 PM", "Biology", True)
 
 
+# The first seven are what Claude and Gemini really wrote around their lists on 19 Dec 2026. Groot offered the first two
+# as deadlines. The last three are made up.
+COMMENTS = [
+    "I read the presentation date, 07/05/2027, as day/month (7 May), which fits an Autumn session.",
+    "I read the presentation date, 07/05/2027, as day/month (7 May).",
+    "Here's your list:",
+    "The presentation date was written as 07/05/2027. I read it as 7 May 2027 since the rest of the outline uses day first "
+    "dates and Australian outlines do the same. If your outline actually means 5 July, change that line.",
+    "Confidence: 95%. The only small doubt is the day and month order on that one presentation date.",
+    "**Confidence level:** High (10/10). Every line matches the provided subject outline and follows each formatting rule.",
+    "- **Joining a team:** required by the end of week 4. If you miss this, you may be refused Tasks 2 and 3 and fail the subject.",
+    "**The quiz is due 20 nov 2027.**",
+    "(The essay is due 20 dec 2027.)",
+    "The essay, 20 dec 2027, is worth 30%. " + "It is a long comment. " * 20,  # longer than a line may be
+]
+
+
+@pytest.mark.parametrize("comment", COMMENTS)
+def test_a_chatbots_comment_is_never_a_deadline(comment):
+    text = f"```\nCOMP1010 Quiz 1 | 20 nov 5pm | Programming\nCOMP1010 Essay | 20 dec | Programming\n```\n\n{comment}"
+    result = paste.check(text)
+    assert result["message"] == "All 2 lines look good. Check the dates, then add them."
+    quiz, essay, row = result["rows"]
+    assert quiz["ok"] and essay["ok"] and not quiz["comment"] and not essay["comment"]
+    assert (row["ok"], row["comment"], row["title"], row["due"], row["message"]) == (False, True, "", "", paste.A_COMMENT)
+    assert paste.add(text)["message"] == "Added 2 deadlines." and titles() == ["COMP1010 Quiz 1", "COMP1010 Essay"]
+
+
+def test_comments_are_not_counted_with_the_lines_to_fix():
+    text = "Here's your list:\nQuiz | 20 nov | Biology\nExam | no date | Biology\nThe exam has no date, so check Canvas."
+    assert paste.check(text)["message"] == "1 of 2 lines are ready. Fix the others, or add the ready ones now."
+    assert paste.add(text)["message"] == "Added 1 of 2 lines."
+
+
+def test_typed_lines_in_a_chatbots_list_are_still_deadlines():
+    text = "Quiz 1 | 20 nov 5pm | Biology\nEssay, 20 dec, Biology\nLab report due 18 dec for Biology"
+    assert [(row["title"], row["ok"], row["comment"]) for row in paste.check(text)["rows"]] == [
+        ("Quiz 1", True, False),
+        ("Essay", True, False),
+        ("Lab report", True, False),
+    ]
+
+
+def test_a_typed_list_has_no_comments():
+    # With no | anywhere, a full stop is only how the student types
+    [row] = paste.check("Essay, 20 dec.")["rows"]
+    assert row["title"] == "Essay" and not row["comment"]
+
+
+def test_home_js_takes_comments_out_of_the_box_after_adding():
+    # Alone in the box, with no | line around it, a comment would look typed
+    script = (web_app.STATIC_DIR / "home.js").read_text(encoding="utf-8")
+    assert "filter((row) => !row.ok && !row.comment)" in script
+
+
 def test_a_day_name_with_the_date_as_chatbots_write_it():
     assert rows("Web 1 | sun 2 may 2027 11:59pm | Web Systems") == [("Web 1", "Sunday 2 May 2027, 11:59 PM", "Web Systems", True)]
     [row] = paste.check("Web 2 | fri 2 may 2027 | Web Systems")["rows"]
