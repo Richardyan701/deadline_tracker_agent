@@ -630,7 +630,7 @@ Both missed the same two items in 31265, for the reason given for the previous m
 | Real dates correct | 1 of 1 (100%) |
 | Silently wrong dates | 0 |
 
-Its one miss and its one invented item are the same task: it called 31265's "Final Presentation" "EWB Challenge Team Presentation - Final Presentation", so the scorer could not match the two. It scored well, but so few tries finished that Groot still does not use it.
+Its one miss and its one invented item are the same task: it called 31265's "Final Presentation" "EWB Challenge Team Presentation - Final Presentation", so the scorer could not match the two. It scored well, but few of its tries finished, and Groot still does not use it.
 
 **Outline evaluation, 6 Nov 2026, the previous model:** five real Spring 2026 UTS subject outlines (31250, 31265, 33130, 35010 and 41039), each answer key checked by hand, read with Gemini 3.5 Flash. The full table is in [eval/results.md](../eval/results.md).
 
