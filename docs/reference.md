@@ -617,7 +617,20 @@ The one miss: 33130's "Final Examination" is held in the week 12 tutorial, and F
 | Real dates correct | 1 of 1 (100%) | 1 of 1 (100%) |
 | Silently wrong dates | 0 | 0 |
 
-Both missed the same two items in 31265, for the reason given for the previous model below. Each score is one run on five outlines, so a gap of one or two items may be chance. `gemini-4-hydrogen` has no score, because no try up to 9 Dec 2026 finished, and Groot does not use it.
+Both missed the same two items in 31265, for the reason given for the previous model below. Each score is one run on five outlines, so a gap of one or two items may be chance.
+
+**A model Groot does not use, 12 Dec 2026:** `gemini-4-hydrogen` on the same five outlines. Only 1 of its 14 tries between 3 and 12 Dec 2026 finished: 3 were refused because Gemini was very busy, and 10 stopped while reading one of the outlines. The full table is in [eval/results-gemini-4-hydrogen.md](../eval/results-gemini-4-hydrogen.md).
+
+| Measure | `gemini-4-hydrogen` |
+| --- | --- |
+| Items found | 27 of 28 (96%) |
+| Items not invented | 27 of 28 (96%) |
+| Weights correct | 27 of 27 (100%) |
+| Timing correct | 6 of 6 (100%) |
+| Real dates correct | 1 of 1 (100%) |
+| Silently wrong dates | 0 |
+
+Its one miss and its one invented item are the same task: it called 31265's "Final Presentation" "EWB Challenge Team Presentation - Final Presentation", so the scorer could not match the two. It scored well, but so few tries finished that Groot still does not use it.
 
 **Outline evaluation, 6 Nov 2026, the previous model:** five real Spring 2026 UTS subject outlines (31250, 31265, 33130, 35010 and 41039), each answer key checked by hand, read with Gemini 3.5 Flash. The full table is in [eval/results.md](../eval/results.md).
 
